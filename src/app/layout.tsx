@@ -14,6 +14,8 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://done-deal.co"),
+  alternates: { canonical: "/" },
   title: "Done Deal - AI Transaction Coordination for Real Estate",
   description: "Stop overpaying for transaction coordination. AI TCs are half the cost of a human TC. Save up to 21 hours per transaction with Done Deal.",
   keywords: ["AI transaction coordination", "real estate", "TC", "transaction coordinator", "real estate automation"],
