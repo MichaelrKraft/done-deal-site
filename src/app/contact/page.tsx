@@ -44,8 +44,8 @@ export default function ContactPage() {
 
       setIsSubmitted(true);
       reset();
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
+    } catch {
+      setError('We couldn\'t send your message. Please try again, or email support@leadspot.ai.');
     } finally {
       setIsSubmitting(false);
     }
