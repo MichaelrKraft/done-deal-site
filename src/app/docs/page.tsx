@@ -6,6 +6,11 @@ import GettingStarted from '@/components/docs/sections/GettingStarted';
 import DailyWorkflow from '@/components/docs/sections/DailyWorkflow';
 import Transactions from '@/components/docs/sections/Transactions';
 import Deadlines from '@/components/docs/sections/Deadlines';
+import Documents from '@/components/docs/sections/Documents';
+import Vendors from '@/components/docs/sections/Vendors';
+import Parties from '@/components/docs/sections/Parties';
+import Compliance from '@/components/docs/sections/Compliance';
+import Integrations from '@/components/docs/sections/Integrations';
 import Security from '@/components/docs/sections/Security';
 import Pricing from '@/components/docs/sections/Pricing';
 import Support from '@/components/docs/sections/Support';
@@ -28,6 +33,11 @@ const SECTIONS = [
   { id: 'daily-workflow', label: 'Your Daily Workflow', Body: DailyWorkflow },
   { id: 'transactions', label: 'Transactions', Body: Transactions },
   { id: 'deadlines', label: 'Deadlines & Calendar', Body: Deadlines },
+  { id: 'documents', label: 'Documents & Forms', Body: Documents },
+  { id: 'vendors', label: 'Vendors', Body: Vendors },
+  { id: 'parties', label: 'Parties & Communication', Body: Parties },
+  { id: 'compliance', label: 'Compliance', Body: Compliance },
+  { id: 'integrations', label: 'Integrations', Body: Integrations },
   { id: 'security', label: 'Security & Privacy', Body: Security },
   { id: 'pricing', label: 'Pricing', Body: Pricing },
   { id: 'support', label: 'Support & FAQ', Body: Support },
