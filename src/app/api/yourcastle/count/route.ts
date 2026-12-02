@@ -9,6 +9,7 @@ export async function GET() {
     .select('*', { count: 'exact', head: true });
 
   if (error) {
+    console.error('[yourcastle-count] count failed:', error.code, error.message);
     return NextResponse.json({ claimed: 0, remaining: FREE_DEAL_LIMIT, limit: FREE_DEAL_LIMIT });
   }
 

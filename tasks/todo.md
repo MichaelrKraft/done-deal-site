@@ -678,3 +678,20 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+---
+
+## Review -- /docs page + Reme knowledge layer (NightAgent, 2026-12-02)
+
+Branch `nightagent/2026-12-02`, not pushed. Full evidence in `NIGHTAGENT_REPORT.md` → "Features Completed".
+
+- [x] **1a `c9339b3`** /docs route (light theme like `/`), sticky scroll-spy TOC on desktop, `<details>` TOC under 768px, anchored h2s with `scroll-mt-28`, Docs link in the Navbar.
+- [x] **1b `fea76fd`** `remy_knowledge` migration (written, NOT applied), `src/lib/remy-knowledge.ts`, route injects matching facts. A missing table leaves the prompt unchanged, and verified chat 200 locally.
+- [x] **1c `5c94e1b`** Documents, Vendors, Parties, Compliance, Integrations: sourced copy plus a "Coming soon" placeholder.
+
+**Real content (source cited at the top of each file):** Overview, Getting Started, Your Daily Workflow, Transactions, Deadlines & Calendar, Security & Privacy, Pricing (exact copy of `Pricing.tsx`), Support & FAQ.
+**Placeholder callouts:** full Colorado deadline list (Deadlines), forms/templates (Documents), vendor system (Vendors), party workflows (Parties), specific compliance checks (Compliance), CTM (Integrations).
+
+**Spec deviations:** RLS enabled instead of disabled (otherwise anyone with the anon key could edit Reme's facts). Immutable wrapper for the FTS index (the spec's index would error). Unique `question` index, so re-runs don't duplicate seeds. OR-semantics RPC. Seeds use current `FAQ.tsx` text. No "I don't have details" text when nothing matches, so pre-migration behavior stays identical. Skipped the FAQPage JSON-LD bonus.
+
+**Still open:** the 5 followups above, plus running the migration in Supabase `zjuoxaqdqqdtihmekrcz`.

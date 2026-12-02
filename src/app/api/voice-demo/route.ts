@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 const GEMINI_TTS_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
@@ -34,57 +35,74 @@ function pcmToWav(pcm: Buffer): Buffer {
   return wav;
 }
 
+// The only caller sends a ~100-character greeting; the cap stops this public
+// endpoint being used as a free, unlimited text-to-speech proxy on our Gemini bill.
+const MAX_TEXT_LENGTH = 500;
+
 export async function POST(request: NextRequest) {
   const apiKey = process.env.GOOGLE_AI_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: 'TTS not configured' }, { status: 503 });
   }
 
-  const { text } = await request.json() as { text: string };
-  if (!text?.trim()) {
+  const rl = checkRateLimit('voice-demo', getClientIp(request), 20, 60 * 60 * 1000);
+  if (!rl.allowed) return rateLimitResponse(rl);
+
+  const body: unknown = await request.json().catch(() => null);
+  const text = body && typeof body === 'object' ? (body as Record<string, unknown>).text : undefined;
+  if (typeof text !== 'string' || !text.trim()) {
     return NextResponse.json({ error: 'text is required' }, { status: 400 });
   }
+  if (text.length > MAX_TEXT_LENGTH) {
+    return NextResponse.json({ error: `text must be ${MAX_TEXT_LENGTH} characters or fewer` }, { status: 400 });
+  }
 
-  const res = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Aoede' },
+  try {
+    const res = await fetch(GEMINI_TTS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Aoede' },
+            },
           },
         },
-      },
-    }),
-  });
+      }),
+    });
 
-  if (!res.ok) {
-    const err = await res.text();
-    console.error('[voice-demo] Gemini TTS error:', err);
+    if (!res.ok) {
+      const err = await res.text();
+      console.error(`[voice-demo] Gemini TTS error: HTTP ${res.status}`, err.slice(0, 500));
+      return NextResponse.json({ error: 'TTS generation failed' }, { status: 502 });
+    }
+
+    const json = await res.json() as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ inlineData?: { data: string; mimeType: string } }> };
+      }>;
+    };
+
+    const inlineData = json.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+    if (!inlineData?.data) {
+      console.error('[voice-demo] Gemini TTS response had no audio');
+      return NextResponse.json({ error: 'No audio in response' }, { status: 502 });
+    }
+
+    const pcm = Buffer.from(inlineData.data, 'base64');
+    const wav = pcmToWav(pcm);
+
+    return new NextResponse(wav.buffer as ArrayBuffer, {
+      headers: {
+        'Content-Type': 'audio/wav',
+        'Cache-Control': 'public, max-age=86400',
+      },
+    });
+  } catch (err) {
+    console.error('[voice-demo] TTS request failed:', err instanceof Error ? err.message : 'unknown error');
     return NextResponse.json({ error: 'TTS generation failed' }, { status: 502 });
   }
-
-  const json = await res.json() as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ inlineData?: { data: string; mimeType: string } }> };
-    }>;
-  };
-
-  const inlineData = json.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-  if (!inlineData?.data) {
-    return NextResponse.json({ error: 'No audio in response' }, { status: 502 });
-  }
-
-  const pcm = Buffer.from(inlineData.data, 'base64');
-  const wav = pcmToWav(pcm);
-
-  return new NextResponse(wav.buffer as ArrayBuffer, {
-    headers: {
-      'Content-Type': 'audio/wav',
-      'Cache-Control': 'public, max-age=86400',
-    },
-  });
 }

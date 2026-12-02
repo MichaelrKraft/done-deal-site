@@ -1,12 +1,10 @@
-import { NextResponse } from 'next/server';
-import { Resend } from 'resend';
+import { NextResponse, after } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { escapeHtml, sendEmail, sendTelegramNotification } from '@/lib/notify';
 
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 const CONTACT_TO_EMAIL = process.env.CONTACT_TO_EMAIL ?? 'support@leadspot.ai';
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -17,10 +15,6 @@ type Submission = {
   company: string | null;
   message: string;
 };
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 function pickString(v: unknown, max: number): string | null {
   if (typeof v !== 'string') return null;
@@ -57,9 +51,7 @@ function validateAndNormalize(
 }
 
 async function sendContactEmail(s: Submission) {
-  try {
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const html = `
+  const html = `
 <!DOCTYPE html>
 <html><body style="margin:0;padding:0;background:#f5f0ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f0ea;padding:40px 20px;">
@@ -85,34 +77,22 @@ async function sendContactEmail(s: Submission) {
     </td></tr>
   </table>
 </body></html>`;
-    await resend.emails.send({
-      from: FROM_EMAIL,
-      to: [CONTACT_TO_EMAIL],
-      replyTo: s.email,
-      subject: `New Done Deal contact: ${s.name}`,
-      html,
-    });
-  } catch (err) {
-    console.error('[contact] Resend send failed:', err);
-  }
-}
-
-async function sendTelegramNotification(text: string) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
-    });
-  } catch (err) {
-    console.error('[contact] Telegram notification failed:', err);
-  }
+  await sendEmail('contact', {
+    from: FROM_EMAIL,
+    to: [CONTACT_TO_EMAIL],
+    replyTo: s.email,
+    subject: `New Done Deal contact: ${s.name}`,
+    html,
+  });
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const parsed: unknown = await request.json().catch(() => null);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+    const body = parsed as Record<string, unknown>;
 
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
       return NextResponse.json({ success: true }, { status: 200 });
@@ -141,19 +121,21 @@ export async function POST(request: Request) {
       });
 
     if (insertError) {
-      console.error('[contact] Supabase insert failed:', insertError);
+      console.error('[contact] Supabase insert failed:', insertError.code, insertError.message);
       return NextResponse.json({ error: 'Failed to save submission' }, { status: 500 });
     }
 
-    void sendContactEmail(submission);
-    void sendTelegramNotification(
+    // after() keeps the serverless function alive until notifications finish.
+    after(() => sendContactEmail(submission));
+    after(() => sendTelegramNotification(
+      'contact',
       `📨 <b>New Done Deal contact</b>\n\n` +
       `👤 ${escapeHtml(submission.name)}\n` +
       `📧 ${escapeHtml(submission.email)}\n` +
       `📱 ${submission.phone ? escapeHtml(submission.phone) : '—'}\n` +
       `🏢 ${submission.company ? escapeHtml(submission.company) : '—'}\n\n` +
       `💬 ${escapeHtml(submission.message.slice(0, 200))}${submission.message.length > 200 ? '…' : ''}`,
-    );
+    ));
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {

@@ -21,28 +21,34 @@ export default function YourCastleSignup() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>();
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining));
-
-    const interval = setInterval(() => {
+    // Polling: on a failed fetch keep the last known count instead of an unhandled rejection.
+    const fetchCount = () =>
       fetch('/api/yourcastle/count')
         .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining));
-    }, 15000);
+        .then((d) => setRemaining(d.remaining))
+        .catch(() => {});
+
+    fetchCount();
+    const interval = setInterval(fetchCount, 15000);
 
     return () => clearInterval(interval);
   }, []);
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
-    const res = await fetch('/api/yourcastle/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-
-    const result = await res.json();
+    let res: Response;
+    let result: { error?: string; gotFreeDeal: boolean; spotNumber: number; remaining: number };
+    try {
+      res = await fetch('/api/yourcastle/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      result = await res.json();
+    } catch {
+      setServerError('We could not reach the server. Check your connection and try again.');
+      return;
+    }
 
     if (!res.ok) {
       setServerError(result.error || 'Something went wrong. Please try again.');

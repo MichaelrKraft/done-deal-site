@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { buildKnowledgeBlock, searchKnowledge } from '@/lib/remy-knowledge';
 
 const SYSTEM_PROMPT = `You are Remy, the AI Transaction Coordinator for Done Deal AI. Done Deal is a real estate SaaS that automates transaction coordination — handling paperwork, tracking deadlines, drafting emails, and managing documents so agents can close deals faster.
 
@@ -30,6 +31,10 @@ const MAX_HISTORY_ENTRIES = 20;
 const MAX_HISTORY_CHARS = 4000;
 const GEMINI_TIMEOUT_MS = 20_000;
 const TTS_CACHE_MAX = 100;
+// The prompt asks for 1-2 short sentences; 300 tokens is ~200 words, a generous bound.
+const MAX_OUTPUT_TOKENS = 300;
+// Encoded X-Remy-Text cap, well under common proxy header limits (8-16 KB).
+const MAX_REPLY_HEADER_BYTES = 4000;
 
 const ALLOWED_EXACT_ORIGINS = new Set([
   'https://done-deal.co',
@@ -89,6 +94,26 @@ function setCachedTts(key: string, wav: Buffer) {
     if (oldest !== undefined) ttsCache.delete(oldest);
   }
   ttsCache.set(key, wav);
+}
+
+/**
+ * Percent-encodes the reply for the X-Remy-Text header (header values must be
+ * Latin-1, so raw em-dashes or emoji would throw) and truncates it on a code-point
+ * boundary to at most `maxBytes`, appending an encoded ellipsis when cut.
+ * The client reverses this with decodeURIComponent.
+ */
+function encodeReplyHeader(text: string, maxBytes = MAX_REPLY_HEADER_BYTES): string {
+  const ELLIPSIS = '%E2%80%A6';
+  // toWellFormed replaces lone surrogates, which make encodeURIComponent throw.
+  const encoded = encodeURIComponent(text.toWellFormed());
+  if (encoded.length <= maxBytes) return encoded;
+  let out = '';
+  for (const ch of text.toWellFormed()) {
+    const e = encodeURIComponent(ch);
+    if (out.length + e.length > maxBytes - ELLIPSIS.length) break;
+    out += e;
+  }
+  return out + ELLIPSIS;
 }
 
 function isAbortLike(err: unknown): boolean {
@@ -203,6 +228,9 @@ export async function POST(request: NextRequest) {
     if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 });
     const { userText, history } = validation;
 
+    // No matching rows (or table not migrated yet) leaves the prompt exactly as before.
+    const systemPrompt = SYSTEM_PROMPT + buildKnowledgeBlock(await searchKnowledge(userText, 4));
+
     const contents = [
       ...history.map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
@@ -213,12 +241,18 @@ export async function POST(request: NextRequest) {
 
     let chatRes: Response;
     try {
-      chatRes = await fetch(`${GEMINI_CHAT_URL}?key=${apiKey}`, {
+      chatRes = await fetch(GEMINI_CHAT_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          system_instruction: { parts: [{ text: systemPrompt }] },
           contents,
+          // Thinking tokens count toward maxOutputTokens on 2.5 Flash, so thinking is
+          // disabled to keep the cap meaningful (replies are 1-2 spoken sentences).
+          generationConfig: {
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
         }),
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       });
@@ -249,9 +283,9 @@ export async function POST(request: NextRequest) {
     if (!wav) {
       let ttsRes: Response;
       try {
-        ttsRes = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
+        ttsRes = await fetch(GEMINI_TTS_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
             contents: [{ parts: [{ text: replyText }] }],
             generationConfig: {
@@ -289,7 +323,7 @@ export async function POST(request: NextRequest) {
     return new NextResponse(wav.buffer as ArrayBuffer, {
       headers: {
         'Content-Type': 'audio/wav',
-        'X-Remy-Text': encodeURIComponent(replyText),
+        'X-Remy-Text': encodeReplyHeader(replyText),
       },
     });
   } catch (err) {

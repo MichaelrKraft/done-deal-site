@@ -39,13 +39,18 @@ export default function ContactPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to send message');
+        // Show the server's specific reason (validation, rate limit) when it sent one.
+        const body: unknown = await response.json().catch(() => null);
+        const serverMessage =
+          body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' ? body.error : null;
+        setError(serverMessage ?? 'Something went wrong. Please try again.');
+        return;
       }
 
       setIsSubmitted(true);
       reset();
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
+    } catch {
+      setError('We could not reach the server. Check your connection and try again.');
     } finally {
       setIsSubmitting(false);
     }

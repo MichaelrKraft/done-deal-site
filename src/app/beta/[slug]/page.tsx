@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isValidBetaSlug } from '@/lib/signup';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import BetaHero from '@/components/sections/BetaHero';
@@ -22,12 +23,15 @@ import type { Metadata } from 'next';
 type Props = { params: Promise<{ slug: string }> };
 
 async function getBrokerageConfig(slug: string) {
-  const { data } = await supabaseAdmin
+  if (!isValidBetaSlug(slug)) return null;
+  const { data, error } = await supabaseAdmin
     .from('beta_brokerages')
     .select('slug, name, short_name, badge_text, scarcity_label, free_deal_limit, waitlist_message')
     .eq('slug', slug)
     .eq('active', true)
-    .single();
+    .maybeSingle();
+  // A DB failure must surface as an error page, not a misleading 404.
+  if (error) throw new Error(`[beta-page] brokerage lookup failed: ${error.code} ${error.message}`);
   return data;
 }
 

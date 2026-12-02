@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef } from "react";
 
 interface DotGridProps {
   color?: string;
@@ -23,53 +23,51 @@ export default function DotGrid({
   const mouseRef = useRef({ x: -1000, y: -1000 });
   const rafRef = useRef<number>(0);
 
-  const draw = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const mx = mouseRef.current.x;
-    const my = mouseRef.current.y;
-
-    for (let x = spacing / 2; x < canvas.width; x += spacing) {
-      for (let y = spacing / 2; y < canvas.height; y += spacing) {
-        const dx = x - mx;
-        const dy = y - my;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        const proximity = Math.max(0, 1 - dist / glowRadius);
-
-        // Fade dots in center (behind text) — full brightness at edges
-        const cx = canvas.width / 2;
-        const cy = canvas.height / 2;
-        const distFromCenter = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2);
-        const maxDist = Math.sqrt(cx * cx + cy * cy);
-        const edgeFactor = Math.min(distFromCenter / (maxDist * 0.5), 1);
-        const baseAlpha = 0.05 + edgeFactor * 0.25;
-
-        const glowAlpha = proximity * glowIntensity;
-        const alpha = baseAlpha + glowAlpha;
-        const size = dotSize + proximity * (glowIntensity * 2.5);
-
-        ctx.beginPath();
-        ctx.arc(x, y, size, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.globalAlpha = alpha;
-        ctx.fill();
-      }
-    }
-    ctx.globalAlpha = 1;
-    rafRef.current = requestAnimationFrame(draw);
-  }, [color, dotSize, spacing, glowRadius, glowIntensity]);
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const section = canvas.closest("section");
     if (!section) return;
+
+    const draw = () => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const mx = mouseRef.current.x;
+      const my = mouseRef.current.y;
+
+      for (let x = spacing / 2; x < canvas.width; x += spacing) {
+        for (let y = spacing / 2; y < canvas.height; y += spacing) {
+          const dx = x - mx;
+          const dy = y - my;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const proximity = Math.max(0, 1 - dist / glowRadius);
+
+          // Fade dots in center (behind text) — full brightness at edges
+          const cx = canvas.width / 2;
+          const cy = canvas.height / 2;
+          const distFromCenter = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2);
+          const maxDist = Math.sqrt(cx * cx + cy * cy);
+          const edgeFactor = Math.min(distFromCenter / (maxDist * 0.5), 1);
+          const baseAlpha = 0.05 + edgeFactor * 0.25;
+
+          const glowAlpha = proximity * glowIntensity;
+          const alpha = baseAlpha + glowAlpha;
+          const size = dotSize + proximity * (glowIntensity * 2.5);
+
+          ctx.beginPath();
+          ctx.arc(x, y, size, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.globalAlpha = alpha;
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      rafRef.current = requestAnimationFrame(draw);
+    };
 
     const resize = () => {
       const rect = section.getBoundingClientRect();
@@ -102,7 +100,7 @@ export default function DotGrid({
       section.removeEventListener("mousemove", handleMouseMove);
       section.removeEventListener("mouseleave", handleMouseLeave);
     };
-  }, [draw, topOffset]);
+  }, [color, dotSize, spacing, glowRadius, glowIntensity, topOffset]);
 
   return (
     <canvas
