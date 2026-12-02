@@ -27,7 +27,10 @@ export default function VoiceDemo() {
     audioRef.current = audio;
     setState('speaking');
     setActiveIdx(questionIdx);
-    audio.play();
+    // play() rejects when interrupted by another clip or blocked; only reset if this clip is still current.
+    audio.play().catch(() => {
+      if (audioRef.current === audio) setState('done');
+    });
     audio.onended = () => setState('done');
     audio.onerror = () => setState('done');
   };
