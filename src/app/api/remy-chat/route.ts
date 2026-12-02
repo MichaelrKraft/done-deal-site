@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { buildKnowledgeBlock, searchKnowledge } from '@/lib/remy-knowledge';
 
 const SYSTEM_PROMPT = `You are Remy, the AI Transaction Coordinator for Done Deal AI. Done Deal is a real estate SaaS that automates transaction coordination — handling paperwork, tracking deadlines, drafting emails, and managing documents so agents can close deals faster.
 
@@ -203,6 +204,9 @@ export async function POST(request: NextRequest) {
     if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 });
     const { userText, history } = validation;
 
+    // No matching rows (or table not migrated yet) leaves the prompt exactly as before.
+    const systemPrompt = SYSTEM_PROMPT + buildKnowledgeBlock(await searchKnowledge(userText, 4));
+
     const contents = [
       ...history.map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
@@ -217,7 +221,7 @@ export async function POST(request: NextRequest) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          system_instruction: { parts: [{ text: systemPrompt }] },
           contents,
         }),
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
