@@ -1,20 +1,28 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { SLUG_RE } from '@/lib/validate';
 
 type Params = { params: Promise<{ slug: string }> };
 
+const COUNT_ERROR = 'Could not load the free-deal count';
+
 export async function GET(_request: Request, { params }: Params) {
   const { slug } = await params;
+  if (!SLUG_RE.test(slug)) return NextResponse.json({ error: 'Brokerage not found' }, { status: 404 });
 
-  const { data: brokerage } = await supabaseAdmin
+  const { data: brokerage, error: brokerageError } = await supabaseAdmin
     .from('beta_brokerages')
     .select('free_deal_limit')
     .eq('slug', slug)
     .eq('active', true)
-    .single();
+    .maybeSingle();
 
+  if (brokerageError) {
+    console.error('[beta-count] Brokerage lookup failed:', brokerageError.code, brokerageError.message);
+    return NextResponse.json({ error: COUNT_ERROR }, { status: 500 });
+  }
   if (!brokerage) {
-    return NextResponse.json({ claimed: 0, remaining: 0, limit: 0 }, { status: 404 });
+    return NextResponse.json({ error: 'Brokerage not found' }, { status: 404 });
   }
 
   const limit = brokerage.free_deal_limit;
@@ -24,12 +32,13 @@ export async function GET(_request: Request, { params }: Params) {
     .select('*', { count: 'exact', head: true })
     .eq('brokerage_slug', slug);
 
-  if (error) {
-    return NextResponse.json({ claimed: 0, remaining: limit, limit });
+  // A failed count must not read as "0 claimed, all spots left".
+  if (error || count === null) {
+    console.error('[beta-count] Count failed:', error?.code, error?.message);
+    return NextResponse.json({ error: COUNT_ERROR }, { status: 500 });
   }
 
-  const claimed = count ?? 0;
-  const remaining = Math.max(0, limit - claimed);
+  const remaining = Math.max(0, limit - count);
 
-  return NextResponse.json({ claimed, remaining, limit });
+  return NextResponse.json({ claimed: count, remaining, limit });
 }

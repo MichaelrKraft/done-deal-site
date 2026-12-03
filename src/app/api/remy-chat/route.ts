@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { isOriginAllowed } from '@/lib/origin';
+import { readJsonObject } from '@/lib/request-body';
 
 const SYSTEM_PROMPT = `You are Remy, the AI Transaction Coordinator for Done Deal AI. Done Deal is a real estate SaaS that automates transaction coordination — handling paperwork, tracking deadlines, drafting emails, and managing documents so agents can close deals faster.
 
@@ -30,13 +32,8 @@ const MAX_HISTORY_ENTRIES = 20;
 const MAX_HISTORY_CHARS = 4000;
 const GEMINI_TIMEOUT_MS = 20_000;
 const TTS_CACHE_MAX = 100;
-
-const ALLOWED_EXACT_ORIGINS = new Set([
-  'https://done-deal.co',
-  'https://www.done-deal.co',
-  'http://localhost:3000',
-  'http://localhost:3001',
-]);
+// userText 500 + history 4000 chars; 16 KB covers JSON escaping of non-ASCII text.
+const MAX_BODY_BYTES = 16_384;
 
 const ttsCache = new Map<string, Buffer>();
 let globalDailyCalls = 0;
@@ -62,17 +59,6 @@ function maybeResetGlobalDaily() {
 function getDailyLimit(): number {
   const parsed = Number(process.env.REMY_DAILY_LIMIT);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 1000;
-}
-
-function isOriginAllowed(origin: string | null): boolean {
-  if (!origin) return true;
-  if (ALLOWED_EXACT_ORIGINS.has(origin)) return true;
-  try {
-    const host = new URL(origin).hostname;
-    return host.endsWith('.vercel.app') || host.endsWith('.onrender.com');
-  } catch {
-    return false;
-  }
 }
 
 function hashText(text: string): string {
@@ -192,14 +178,10 @@ export async function POST(request: NextRequest) {
     const daily = checkRateLimit('remy-day', ip, 30, 24 * 60 * 60 * 1000);
     if (!daily.allowed) return rateLimitResponse(daily);
 
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-    }
+    const parsed = await readJsonObject(request, MAX_BODY_BYTES);
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
 
-    const validation = validateBody(body);
+    const validation = validateBody(parsed.body);
     if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 });
     const { userText, history } = validation;
 

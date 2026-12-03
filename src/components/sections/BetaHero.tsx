@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { fetchRemaining } from '@/lib/api-client';
 import { motion } from 'framer-motion';
 import DotGrid from '@/components/DotGrid';
 
@@ -20,11 +21,11 @@ export default function BetaHero({ config }: { config: BrokerageConfig }) {
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
+    // On failure keep the last known count rather than showing a wrong one.
     const fetchCount = () =>
-      fetch(`/api/beta/${config.slug}/count`)
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
+      fetchRemaining(`/api/beta/${config.slug}/count`).then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
     fetchCount();
     const interval = setInterval(fetchCount, 30000);

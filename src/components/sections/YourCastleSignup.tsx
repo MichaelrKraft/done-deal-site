@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { fetchRemaining, NETWORK_ERROR_MESSAGE, readApiError } from '@/lib/api-client';
 
 type FormData = {
   firstName: string;
@@ -21,38 +22,39 @@ export default function YourCastleSignup() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>();
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining));
+    // On failure keep the last known count rather than showing a wrong one.
+    const fetchCount = () =>
+      fetchRemaining('/api/yourcastle/count').then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
-    const interval = setInterval(() => {
-      fetch('/api/yourcastle/count')
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining));
-    }, 15000);
-
+    fetchCount();
+    const interval = setInterval(fetchCount, 15000);
     return () => clearInterval(interval);
   }, []);
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
-    const res = await fetch('/api/yourcastle/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+    try {
+      const res = await fetch('/api/yourcastle/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
 
-    const result = await res.json();
+      if (!res.ok) {
+        setServerError(await readApiError(res, "We couldn't claim your spot. Please try again."));
+        return;
+      }
 
-    if (!res.ok) {
-      setServerError(result.error || 'Something went wrong. Please try again.');
-      return;
+      const result = (await res.json()) as { gotFreeDeal: boolean; spotNumber: number; remaining: number };
+      setGotFreeDeal(result.gotFreeDeal);
+      setSpotNumber(result.spotNumber);
+      setSubmitted(true);
+      setRemaining(result.remaining);
+    } catch {
+      setServerError(NETWORK_ERROR_MESSAGE);
     }
-
-    setGotFreeDeal(result.gotFreeDeal);
-    setSpotNumber(result.spotNumber);
-    setSubmitted(true);
-    setRemaining(result.remaining);
   };
 
   return (

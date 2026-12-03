@@ -2,13 +2,15 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { escapeHtml } from '@/lib/escape-html';
+import { readJsonObject } from '@/lib/request-body';
+import { sendTelegramNotification } from '@/lib/telegram';
+import { EMAIL_RE, pickString } from '@/lib/validate';
 
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 const CONTACT_TO_EMAIL = process.env.CONTACT_TO_EMAIL ?? 'support@leadspot.ai';
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Largest valid body is ~5.6 KB of fields; 16 KB leaves room for JSON escaping of non-ASCII text.
+const MAX_BODY_BYTES = 16_384;
 
 type Submission = {
   name: string;
@@ -18,40 +20,29 @@ type Submission = {
   message: string;
 };
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function pickString(v: unknown, max: number): string | null {
-  if (typeof v !== 'string') return null;
-  const trimmed = v.trim();
-  if (trimmed.length === 0 || trimmed.length > max) return null;
-  return trimmed;
-}
-
 function validateAndNormalize(
   body: Record<string, unknown>,
 ): { ok: true; data: Submission } | { ok: false; error: string } {
   const name = pickString(body.name, 100);
-  if (!name) return { ok: false, error: 'Name is required (max 100 characters)' };
+  if (!name) return { ok: false, error: 'Name is required (one line, max 100 characters)' };
 
   const emailRaw = pickString(body.email, 200);
   if (!emailRaw) return { ok: false, error: 'Email is required (max 200 characters)' };
   const email = emailRaw.toLowerCase();
   if (!EMAIL_RE.test(email)) return { ok: false, error: 'Invalid email format' };
 
-  const message = pickString(body.message, 5000);
+  const message = pickString(body.message, 5000, true);
   if (!message) return { ok: false, error: 'Message is required (max 5000 characters)' };
 
   const phone = typeof body.phone === 'string' && body.phone.trim().length > 0
     ? pickString(body.phone, 30) ?? null
     : null;
-  if (body.phone && phone === null) return { ok: false, error: 'Phone exceeds 30 characters' };
+  if (body.phone && phone === null) return { ok: false, error: 'Phone must be one line, max 30 characters' };
 
   const company = typeof body.company === 'string' && body.company.trim().length > 0
     ? pickString(body.company, 200) ?? null
     : null;
-  if (body.company && company === null) return { ok: false, error: 'Company exceeds 200 characters' };
+  if (body.company && company === null) return { ok: false, error: 'Company must be one line, max 200 characters' };
 
   return { ok: true, data: { name, email, phone, company, message } };
 }
@@ -85,34 +76,25 @@ async function sendContactEmail(s: Submission) {
     </td></tr>
   </table>
 </body></html>`;
-    await resend.emails.send({
+    // Resend reports API failures in `error` rather than throwing.
+    const { error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: [CONTACT_TO_EMAIL],
       replyTo: s.email,
       subject: `New Done Deal contact: ${s.name}`,
       html,
     });
+    if (error) console.error('[contact] Resend send failed:', error.name, error.statusCode);
   } catch (err) {
-    console.error('[contact] Resend send failed:', err);
-  }
-}
-
-async function sendTelegramNotification(text: string) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
-    });
-  } catch (err) {
-    console.error('[contact] Telegram notification failed:', err);
+    console.error('[contact] Resend send failed:', err instanceof Error ? err.name : 'unknown');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const parsed = await readJsonObject(request, MAX_BODY_BYTES);
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    const body = parsed.body;
 
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
       return NextResponse.json({ success: true }, { status: 200 });
@@ -141,7 +123,8 @@ export async function POST(request: Request) {
       });
 
     if (insertError) {
-      console.error('[contact] Supabase insert failed:', insertError);
+      // code + message only: `details` can echo the submitted row (PII).
+      console.error('[contact] Supabase insert failed:', insertError.code, insertError.message);
       return NextResponse.json({ error: 'Failed to save submission' }, { status: 500 });
     }
 
@@ -153,11 +136,12 @@ export async function POST(request: Request) {
       `📱 ${submission.phone ? escapeHtml(submission.phone) : '—'}\n` +
       `🏢 ${submission.company ? escapeHtml(submission.company) : '—'}\n\n` +
       `💬 ${escapeHtml(submission.message.slice(0, 200))}${submission.message.length > 200 ? '…' : ''}`,
+      'contact',
     );
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {
-    console.error('[contact] Unexpected error:', err);
+    console.error('[contact] Unexpected error:', err instanceof Error ? err.message : 'unknown');
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
