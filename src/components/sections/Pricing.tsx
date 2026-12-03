@@ -3,23 +3,7 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
-
-const sharedFeatures = [
-  'AI Transaction Coordination',
-  'Automated Deadline Tracking & Alerts',
-  'Email Drafting & Follow-Up Automation',
-  'Real-Time Compliance Monitoring',
-  'Multi-Transaction Dashboard',
-  'Vendor Scheduling & Calendar Sync',
-  'Document Management & Scanning',
-];
-
-const planIncludes = [
-  'Live Onboarding',
-  '14-Day Free Trial',
-  'Cancel Anytime',
-  '24/7 Support',
-];
+import { plans, planIncludes, sharedFeatures } from '@/lib/pricing';
 
 export default function Pricing() {
   return (
@@ -50,16 +34,16 @@ export default function Pricing() {
           <AnimatedSection delay={0.3}>
             <div className="bg-white/5 rounded-2xl p-6 border border-white/10 h-full">
               <p className="text-gray-400 font-semibold uppercase tracking-wider text-sm mb-4">
-                Pay-Per-Transaction
+                {plans.perTransaction.name}
               </p>
 
               <div className="mb-6">
-                <span className="text-4xl font-bold text-white">$197</span>
-                <span className="text-gray-400"> / transaction</span>
+                <span className="text-4xl font-bold text-white">{plans.perTransaction.price}</span>
+                <span className="text-gray-400"> / {plans.perTransaction.unit}</span>
               </div>
 
               <p className="text-gray-500 text-sm mb-6">
-                No commitment. Pay only when you close a deal.
+                {plans.perTransaction.detail}
               </p>
 
               <ul className="space-y-3 mb-8">
@@ -104,16 +88,16 @@ export default function Pricing() {
               <div className="bg-gradient-to-br from-[#00BEFF]/20 to-[#8b5cf6]/20 rounded-2xl p-1 card-glow">
                 <div className="bg-black rounded-2xl p-8">
                   <p className="text-[#00BEFF] font-semibold uppercase tracking-wider mb-4">
-                    Annual Standard
+                    {plans.annualStandard.name}
                   </p>
 
                   {/* Price */}
                   <div className="mb-2">
-                    <span className="text-5xl font-bold text-white">$997</span>
-                    <span className="text-gray-400"> / year</span>
+                    <span className="text-5xl font-bold text-white">{plans.annualStandard.price}</span>
+                    <span className="text-gray-400"> / {plans.annualStandard.unit}</span>
                   </div>
                   <div className="mb-6">
-                    <span className="text-gray-400 text-sm">Up to 10 transactions</span>
+                    <span className="text-gray-400 text-sm">{plans.annualStandard.detail}</span>
                   </div>
 
                   {/* Features */}
@@ -165,15 +149,15 @@ export default function Pricing() {
 
               <div className="bg-white/5 rounded-2xl p-6 border border-[#8b5cf6]/30 h-full">
                 <p className="text-[#8b5cf6] font-semibold uppercase tracking-wider text-sm mb-4">
-                  Annual Unlimited
+                  {plans.annualUnlimited.name}
                 </p>
 
                 <div className="mb-2">
-                  <span className="text-4xl font-bold text-white">$2,500</span>
-                  <span className="text-gray-400"> / year</span>
+                  <span className="text-4xl font-bold text-white">{plans.annualUnlimited.price}</span>
+                  <span className="text-gray-400"> / {plans.annualUnlimited.unit}</span>
                 </div>
                 <div className="mb-6">
-                  <span className="text-gray-400 text-sm">Unlimited transactions</span>
+                  <span className="text-gray-400 text-sm">{plans.annualUnlimited.detail}</span>
                 </div>
 
                 <ul className="space-y-3 mb-8">

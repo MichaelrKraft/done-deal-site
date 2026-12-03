@@ -2,29 +2,7 @@
 
 import AnimatedSection from '@/components/AnimatedSection';
 import { motion } from 'framer-motion';
-
-const CHECKLIST_ITEMS = [
-  'Review full contract for accuracy & completeness',
-  'Send congratulations email to client',
-  'Create contact info sheet for all parties',
-  'Communicate new contract to lender & title',
-  'Track all critical Colorado deadlines (MEC-based)',
-  'Track earnest money deposit to title',
-  'Confirm title is ordered & obtained',
-  'Ensure all disclosures reviewed & signed',
-  'Collect & verify HOA / CIC documents',
-  'Coordinate due diligence documents with all parties',
-  'Coordinate inspection scheduling',
-  'Follow up with lender on appraisal status',
-  'Coordinate signatures for any amendments',
-  'Track & remind all parties of upcoming deadlines',
-  'Keep all parties updated throughout the transaction',
-  'Ensure contract fully executed — all signatures & initials',
-  'Pre-closing file compliance audit',
-  'Coordinate final walkthrough scheduling',
-  'Send closing information email to client',
-  'Provide completed file to agent at closing',
-];
+import { CHECKLIST_ITEMS } from '@/lib/tc-checklist';
 
 export default function TCNotepad() {
   return (
