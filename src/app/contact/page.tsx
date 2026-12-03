@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import { NETWORK_ERROR_MESSAGE, readApiError } from '@/lib/api-client';
 
 interface FormData {
   name: string;
@@ -39,13 +40,16 @@ export default function ContactPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to send message');
+        // 4xx messages name the problem (which field, rate limit); 5xx text is internal.
+        const fallback = "We couldn't send your message. Please try again, or email support@done-deal.ai.";
+        setError(response.status >= 500 ? fallback : await readApiError(response, fallback));
+        return;
       }
 
       setIsSubmitted(true);
       reset();
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
+    } catch {
+      setError(NETWORK_ERROR_MESSAGE);
     } finally {
       setIsSubmitting(false);
     }
