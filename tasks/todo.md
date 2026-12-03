@@ -678,3 +678,25 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+### Review (NightAgent, 2026-12-03)
+
+Shipped on branch `nightagent/2026-12-03` (not pushed): `4ff4f71` (Pricing link fix in Navbar + Footer), `d82c24d` (/docs page).
+
+| # | Section (`/docs#id`) | Status | Source / what Mike must supply |
+|---|---|---|---|
+| 1 | Overview (`#overview`) | Real | FAQ.tsx, Hero.tsx, FeatureCards.tsx, Benefits.tsx |
+| 2 | Getting Started (`#getting-started`) | Real | FAQ.tsx (free trial, setup time) |
+| 3 | Your Daily Workflow (`#daily-workflow`) | Real | HowItWorks.tsx, FAQ.tsx, TCNotepad.tsx (full checklist) |
+| 4 | Transactions (`#transactions`) | Real | FAQ.tsx |
+| 5 | Deadlines & Calendar (`#deadlines`) | Real | TCNotepad.tsx (Colorado MEC-based), FAQ.tsx, FeatureCards.tsx, Pricing.tsx |
+| 6 | Documents & Forms (`#documents`) | Real + placeholder | Real: Pricing.tsx, TCNotepad.tsx, FAQ.tsx (DocuSign). Needs: list of supported contract forms (CREC or otherwise) |
+| 7 | Vendors (`#vendors`) | Real + placeholder | Real: FeatureCards.tsx, FAQ.tsx, TCNotepad.tsx. Needs: what the vendor system does |
+| 8 | Parties & Communication (`#parties`) | Real + placeholder | Real: TCNotepad.tsx, FAQ.tsx. Needs: buyer agent / seller agent / lender / title workflows |
+| 9 | Compliance (`#compliance`) | Real + placeholder | Real: FeatureCards.tsx, TCNotepad.tsx, BetaHero.tsx. Needs: the specific checks (HOA, solar, pre-1978, etc.) |
+| 10 | Integrations (`#integrations`) | Real + placeholder | Real: FAQ.tsx. Needs: what the CTM integration does |
+| 11 | Security & Privacy (`#security`) | Real | FAQ.tsx |
+| 12 | Pricing (`#pricing`) | Real | `src/lib/pricing.ts`, shared with the homepage Pricing section ($197 / $997 / $2,500). The spec's $59/mo figure was not used |
+| 13 | Support & FAQ (`#support`) | Real | contact page (support@done-deal.ai), all 10 FAQs; FAQPage JSON-LD built from the same list |
+
+Deviations from the spec: no `src/app/docs/layout.tsx` (the two-column layout lives in `page.tsx`, since there is only one page); Callout has only `info` and `placeholder` variants (the only two used); Placeholder contact is support@done-deal.ai (the public address on /contact), not support@leadspot.ai; the chatbot (Reme/Remy) is not mentioned because no rendered page explains it and the spelling differs between files; links use darker cyan `#007399` for text contrast, brand cyan stays on the active TOC marker.
