@@ -16,6 +16,7 @@ type State = 'idle' | 'speaking' | 'done';
 export default function VoiceDemo() {
   const [state, setState] = useState<State>('idle');
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [playError, setPlayError] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const play = (src: string, questionIdx: number | null = null) => {
@@ -27,9 +28,19 @@ export default function VoiceDemo() {
     audioRef.current = audio;
     setState('speaking');
     setActiveIdx(questionIdx);
-    audio.play();
+    setPlayError(false);
+    // play() rejects (autoplay policy, unsupported file) without firing `error`, which left the
+    // orb stuck on "speaking". Ignore rejections from audio the user already stopped/replaced.
+    const fail = () => {
+      if (audioRef.current !== audio) return;
+      audioRef.current = null;
+      setState(questionIdx === null ? 'idle' : 'done');
+      setActiveIdx(null);
+      setPlayError(true);
+    };
     audio.onended = () => setState('done');
-    audio.onerror = () => setState('done');
+    audio.onerror = fail;
+    audio.play().catch(fail);
   };
 
   const handleOrbClick = () => {
@@ -172,6 +183,11 @@ export default function VoiceDemo() {
                   )}
                 </motion.button>
               </div>
+              {playError && (
+                <p role="alert" className="text-sm text-red-400 text-center max-w-[220px]">
+                  Couldn&apos;t play the audio. Check your sound settings and tap again.
+                </p>
+              )}
             </div>
           </div>
 
