@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { fetchRemaining } from '@/lib/api-client';
 import { motion } from 'framer-motion';
 import DotGrid from '@/components/DotGrid';
 
@@ -14,19 +15,14 @@ export default function YourCastleHero() {
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining))
-      .catch(() => setRemaining(null));
+    // On failure keep the last known count rather than showing a wrong one.
+    const fetchCount = () =>
+      fetchRemaining('/api/yourcastle/count').then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
-    // Poll every 30 seconds
-    const interval = setInterval(() => {
-      fetch('/api/yourcastle/count')
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
-    }, 30000);
-
+    fetchCount();
+    const interval = setInterval(fetchCount, 30000);
     return () => clearInterval(interval);
   }, []);
 
