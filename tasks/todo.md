@@ -678,3 +678,26 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+## Review -- Overnight 2026-12-06 (branch `nightagent/2026-12-06`, 3 commits, not pushed)
+
+### /docs page (Sprint A + placeholders)
+- Shipped: `/docs` with sticky scroll-spy TOC (desktop) / collapsible `<details>` TOC (mobile), 13 sections, Navbar "Docs" link. Navbar "Pricing" link is now `/#pricing` so it works from `/docs` and `/contact`.
+- Real copy (taken from existing site copy, sources in `DocsContent.tsx` comments): Overview, Getting Started, Daily Workflow, Transactions, Deadlines, Security, Support. Pricing deliberately has **no prices** (points to the live Pricing section) because pricing changed several times (open followup 5 above).
+- Placeholders ("Coming soon" callout, no invented facts): the specific parts of Documents (form library), Vendors, Parties, Compliance, Integrations (CTM). Followups 1-4 above are still the blockers.
+- Skipped: FAQPage JSON-LD (the FAQ copy still says "14-day free trial", which may be stale), `npm run build`, push/deploy, `smoke-test.sh` against prod.
+- Verified by running it (dev server, Chrome): 13 sections render, TOC click sets URL hash + active item, deep link `/docs#deadlines` lands under the navbar, mobile TOC opens and closes on pick, no horizontal overflow, no console errors.
+
+### Bug fixes (`fix(api)`)
+- Signup routes (beta + Your Castle): server-side validation, 10/hr per-IP rate limit, HTML-escaped user text in welcome email + Telegram, a failed duplicate/count lookup now errors instead of reading as 0 (it used to grant a free deal), Telegram failure no longer 500s after the row is saved, Resend constructed inside the try.
+- `/api/voice-demo`: rate limit (20/hr), 500-char cap, JSON guard, 20s timeout.
+- Signup forms: network failure now shows a message.
+- Lint: DotGrid error fixed, contact page unused binding removed. `npm run lint` is 0 errors, 1 warning (Testimonials `<img>`).
+
+### Tests
+- `npm test` (node:test on `.ts`, no new dependency): 11 tests for validation, rate limit, docs section ids. Mutation check: removing the `<` escape turns the suite red.
+
+### Not done / flagged
+- Reme knowledge-layer sprint (above): not started. Needs the `remy_knowledge` migration run in prod Supabase first.
+- Stripe/pricing/paywall: untouched (owner decision).
+- Open risks: concurrent signups can race on `spot_number`/free-deal limit (needs a DB-side fix); `getClientIp` trusts the first `x-forwarded-for` hop; count routes still return "full remaining" on a Supabase error; Footer still links to appointwise.io "Login".
