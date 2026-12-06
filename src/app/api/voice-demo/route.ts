@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { pickString } from '@/lib/validation';
 
 const GEMINI_TTS_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
@@ -40,26 +42,39 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'TTS not configured' }, { status: 503 });
   }
 
-  const { text } = await request.json() as { text: string };
-  if (!text?.trim()) {
-    return NextResponse.json({ error: 'text is required' }, { status: 400 });
+  // Each call bills a Gemini TTS request; the page only ever sends one short greeting.
+  const rate = checkRateLimit('voice-demo', getClientIp(request), 20, 60 * 60 * 1000);
+  if (!rate.allowed) return rateLimitResponse(rate);
+
+  const body: unknown = await request.json().catch(() => null);
+  const text = pickString((body as { text?: unknown } | null)?.text, 500);
+  if (!text) {
+    return NextResponse.json({ error: 'text is required (max 500 characters)' }, { status: 400 });
   }
 
-  const res = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Aoede' },
+  let res: Response;
+  try {
+    res = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Aoede' },
+            },
           },
         },
-      },
-    }),
-  });
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (err) {
+    const timedOut = err instanceof Error && err.name === 'TimeoutError';
+    console.error('[voice-demo] Gemini TTS request failed:', timedOut ? 'timeout' : 'network error');
+    return NextResponse.json({ error: 'TTS generation failed' }, { status: timedOut ? 504 : 502 });
+  }
 
   if (!res.ok) {
     const err = await res.text();
@@ -67,11 +82,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'TTS generation failed' }, { status: 502 });
   }
 
-  const json = await res.json() as {
+  let json: {
     candidates?: Array<{
       content?: { parts?: Array<{ inlineData?: { data: string; mimeType: string } }> };
     }>;
   };
+  try {
+    json = await res.json();
+  } catch {
+    console.error('[voice-demo] Gemini TTS returned a non-JSON body');
+    return NextResponse.json({ error: 'TTS generation failed' }, { status: 502 });
+  }
 
   const inlineData = json.candidates?.[0]?.content?.parts?.[0]?.inlineData;
   if (!inlineData?.data) {
