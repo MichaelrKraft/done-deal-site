@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import LightRays from '@/components/LightRays/LightRays';
+import { APP_SIGNUP_URL } from '@/lib/config';
 
 export default function CompetitionCallout() {
   return (
@@ -48,7 +49,7 @@ export default function CompetitionCallout() {
               and take on more deals. Don&apos;t get left behind.
             </p>
             <Link
-              href="https://app.done-deal.info/signup"
+              href={APP_SIGNUP_URL}
               className="mt-10 inline-block px-10 py-4 rounded-full font-semibold text-lg text-black"
               style={{ background: '#00BEFF' }}
             >

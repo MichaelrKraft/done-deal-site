@@ -3,10 +3,11 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
+import { APP_SIGNUP_URL, PRICING, formatUsd } from '@/lib/config';
 
 const comparisonData = [
   { feature: 'Availability', ai: '24/7', human: 'Business Hours' },
-  { feature: 'Cost', ai: 'Starting at $197/deal', human: '$400+ Per Transaction' },
+  { feature: 'Cost', ai: `Starting at ${formatUsd(PRICING.perTransaction)}/deal`, human: '$400+ Per Transaction' },
   { feature: 'Response Time', ai: 'Instant', human: 'Varies' },
   { feature: 'Error Rate', ai: 'Consistent AI Logic', human: 'Human Error Risk' },
   { feature: 'Scalability', ai: 'Unlimited Tasks', human: 'Limited Capacity' },
@@ -65,13 +66,13 @@ export default function Comparison() {
           <p className="text-gray-400 mb-6">Start your free trial now:</p>
           <div className="flex flex-wrap justify-center gap-4">
             <Link
-              href="https://app.done-deal.info/signup"
+              href={APP_SIGNUP_URL}
               className="cyan-button px-8 py-4 rounded-full font-semibold"
             >
               Start 14-day Free Trial →
             </Link>
             <Link
-              href="https://app.done-deal.info/signup"
+              href={APP_SIGNUP_URL}
               className="px-8 py-4 rounded-full font-semibold border border-white/20 hover:border-[#00BEFF] transition-colors"
             >
               Get Started →

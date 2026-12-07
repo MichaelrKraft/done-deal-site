@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import DotGrid from '@/components/DotGrid';
+import { APP_LOGIN_URL } from '@/lib/config';
 
 const fadeUp = (delay: number) => ({
   initial: { opacity: 0, y: 30 },
@@ -81,7 +82,7 @@ export default function BetaHero({ config }: { config: BrokerageConfig }) {
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
               </a>
-              <a href="https://app.done-deal.info/login" className="text-lg font-medium text-white hover:text-[#00BEFF] transition-colors">
+              <a href={APP_LOGIN_URL} className="text-lg font-medium text-white hover:text-[#00BEFF] transition-colors">
                 Already have an account?
               </a>
             </motion.div>

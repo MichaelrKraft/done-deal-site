@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import AnimatedSection from '@/components/AnimatedSection';
+import { PRICING } from '@/lib/config';
 
-const PER_TRANSACTION_PRICE = 197;
-const ANNUAL_STANDARD_PRICE = 997;
-const ANNUAL_STANDARD_LIMIT = 10;
-const ANNUAL_UNLIMITED_PRICE = 2500;
+const PER_TRANSACTION_PRICE = PRICING.perTransaction;
+const ANNUAL_STANDARD_PRICE = PRICING.annualStandard;
+const ANNUAL_STANDARD_LIMIT = PRICING.annualStandardDealLimit;
+const ANNUAL_UNLIMITED_PRICE = PRICING.annualUnlimited;
 const HUMAN_TC_PER_DEAL = 400;
 
 function getBestPlan(deals: number): { name: string; annual: number } {

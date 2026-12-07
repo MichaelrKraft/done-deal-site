@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
+import { APP_SIGNUP_URL, PRICING, formatUsd } from '@/lib/config';
 
 const sharedFeatures = [
   'AI Transaction Coordination',
@@ -38,7 +39,7 @@ export default function Pricing() {
               All of the Results.
             </h3>
             <p className="text-gray-400 mt-4 max-w-2xl mx-auto">
-              Human TCs charge $400+ per transaction. With Done Deal&apos;s annual plan, your cost drops to just $99/deal.
+              Human TCs charge $400+ per transaction. With Done Deal&apos;s annual plan, your cost drops to just {formatUsd(Math.floor(PRICING.annualStandard / PRICING.annualStandardDealLimit))}/deal.
             </p>
           </div>
         </AnimatedSection>
@@ -54,7 +55,7 @@ export default function Pricing() {
               </p>
 
               <div className="mb-6">
-                <span className="text-4xl font-bold text-white">$197</span>
+                <span className="text-4xl font-bold text-white">{formatUsd(PRICING.perTransaction)}</span>
                 <span className="text-gray-400"> / transaction</span>
               </div>
 
@@ -78,7 +79,7 @@ export default function Pricing() {
               </ul>
 
               <Link
-                href="https://app.done-deal.info/signup"
+                href={APP_SIGNUP_URL}
                 className="w-full block text-center px-6 py-3 rounded-full font-semibold text-sm border border-white/20 text-gray-300 hover:bg-white/5 transition-colors"
               >
                 Get Started
@@ -109,11 +110,11 @@ export default function Pricing() {
 
                   {/* Price */}
                   <div className="mb-2">
-                    <span className="text-5xl font-bold text-white">$997</span>
+                    <span className="text-5xl font-bold text-white">{formatUsd(PRICING.annualStandard)}</span>
                     <span className="text-gray-400"> / year</span>
                   </div>
                   <div className="mb-6">
-                    <span className="text-gray-400 text-sm">Up to 10 transactions</span>
+                    <span className="text-gray-400 text-sm">Up to {PRICING.annualStandardDealLimit} transactions</span>
                   </div>
 
                   {/* Features */}
@@ -135,7 +136,7 @@ export default function Pricing() {
 
                   {/* CTA */}
                   <Link
-                    href="https://app.done-deal.info/signup"
+                    href={APP_SIGNUP_URL}
                     className="w-full cyan-button block text-center px-8 py-4 rounded-full font-semibold text-lg"
                   >
                     Start Your Free Trial
@@ -169,7 +170,7 @@ export default function Pricing() {
                 </p>
 
                 <div className="mb-2">
-                  <span className="text-4xl font-bold text-white">$2,500</span>
+                  <span className="text-4xl font-bold text-white">{formatUsd(PRICING.annualUnlimited)}</span>
                   <span className="text-gray-400"> / year</span>
                 </div>
                 <div className="mb-6">
@@ -186,7 +187,7 @@ export default function Pricing() {
                 </ul>
 
                 <Link
-                  href="https://app.done-deal.info/signup"
+                  href={APP_SIGNUP_URL}
                   className="w-full block text-center px-6 py-3 rounded-full font-semibold text-sm border border-[#8b5cf6]/40 text-white hover:bg-[#8b5cf6]/10 transition-colors"
                 >
                   Get Started

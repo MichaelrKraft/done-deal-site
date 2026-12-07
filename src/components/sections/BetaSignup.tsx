@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { APP_SIGNUP_URL } from '@/lib/config';
 
 type FormData = {
   firstName: string;
@@ -177,7 +178,7 @@ export default function BetaSignup({ config }: { config: BrokerageConfig }) {
             )}
 
             <a
-              href="https://app.done-deal.info/signup?fresh=1"
+              href={`${APP_SIGNUP_URL}?fresh=1`}
               className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#00BEFF] text-black font-semibold text-lg hover:bg-[#00a8d9] transition-colors"
             >
               Set Up My Account Now →
