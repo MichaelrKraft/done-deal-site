@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import DotGrid from '@/components/DotGrid';
+import { APP_LOGIN_URL, APP_SIGNUP_URL } from '@/lib/config';
 
 const cyclingWords = ['No Missed Deadlines.', 'No Burnout.', 'No Mistakes.', 'No Excuses.', 'No Sick Days.'];
 
@@ -87,7 +88,7 @@ export default function Hero() {
               className="flex flex-wrap items-center gap-4 justify-center"
             >
               <Link
-                href="https://app.done-deal.info/signup"
+                href={APP_SIGNUP_URL}
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[#00BEFF] text-black font-semibold text-lg hover:bg-[#00a8d9] transition-colors"
               >
                 Start Free Trial
@@ -96,7 +97,7 @@ export default function Hero() {
                 </svg>
               </Link>
               <Link
-                href="https://app.done-deal.info/login"
+                href={APP_LOGIN_URL}
                 className="text-lg font-medium text-white hover:text-[#00BEFF] transition-colors"
               >
                 Sign In

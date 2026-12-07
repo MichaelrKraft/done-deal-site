@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
+import { APP_SIGNUP_URL } from '@/lib/config';
 
 const benefits = [
   {
@@ -64,7 +65,7 @@ export default function Benefits() {
         <AnimatedSection delay={0.5}>
           <div className="text-center">
             <Link
-              href="https://app.done-deal.info/signup"
+              href={APP_SIGNUP_URL}
               className="cyan-button inline-block px-8 py-4 rounded-full font-semibold text-lg"
             >
               Start Free Trial

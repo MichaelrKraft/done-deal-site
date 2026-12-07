@@ -3,10 +3,11 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { APP_LOGIN_URL, APP_SIGNUP_URL } from '@/lib/config';
 
 const navLinks = [
   { href: '/', label: 'Home' },
-  { href: '#pricing', label: 'Pricing' },
+  { href: '/#pricing', label: 'Pricing' },
 ];
 
 export default function Navbar() {
@@ -60,13 +61,13 @@ export default function Navbar() {
           {/* CTA Button */}
           <div className="hidden md:flex items-center gap-4">
             <Link
-              href="https://app.done-deal.info/login"
+              href={APP_LOGIN_URL}
               className="text-gray-300 hover:text-white transition-colors text-sm font-medium"
             >
               Sign In
             </Link>
             <Link
-              href="https://app.done-deal.info/signup"
+              href={APP_SIGNUP_URL}
               className="cyan-button px-6 py-2 rounded-full font-semibold"
             >
               Start Free Trial
@@ -120,7 +121,7 @@ export default function Navbar() {
               ))}
               <div className="flex flex-col gap-2 px-4 pt-4 border-t border-white/10">
                 <Link
-                  href="https://app.done-deal.info/signup"
+                  href={APP_SIGNUP_URL}
                   className="cyan-button px-6 py-2 rounded-full font-semibold text-center"
                   onClick={() => setIsMenuOpen(false)}
                 >

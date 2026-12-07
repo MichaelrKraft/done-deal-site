@@ -36,7 +36,7 @@ export default function Footer() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="#pricing" className="text-gray-400 hover:text-white transition-colors">
+                  <Link href="/#pricing" className="text-gray-400 hover:text-white transition-colors">
                     Pricing
                   </Link>
                 </li>
@@ -63,16 +63,6 @@ export default function Footer() {
                 <li>
                   <Link href="/contact" className="text-gray-400 hover:text-white transition-colors">
                     Contact
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="text-gray-400 hover:text-white transition-colors">
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="text-gray-400 hover:text-white transition-colors">
-                    Terms & Conditions
                   </Link>
                 </li>
               </ul>

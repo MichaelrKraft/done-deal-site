@@ -9,15 +9,22 @@ type ConvState = 'idle' | 'loading' | 'speaking' | 'listening' | 'processing';
 interface Message { role: 'user' | 'assistant'; content: string; }
 
 const GREETING =
-  "Hi, I'm Remy — Done Deal's AI transaction coordinator. How can I help you navigate the site?";
+  "Hi, I'm Reme — Done Deal's AI transaction coordinator. How can I help you navigate the site?";
 
 const STATUS: Record<ConvState, string> = {
   idle:       'Click the orb to start a conversation',
-  loading:    'Connecting to Remy...',
-  speaking:   'Remy is speaking...',
+  loading:    'Connecting to Reme...',
+  speaking:   'Reme is speaking...',
   listening:  'Listening — ask anything',
-  processing: 'Remy is thinking...',
+  processing: 'Reme is thinking...',
 };
+
+/** Message shown when a Reme request fails; 429 means the per-visitor limit was hit. */
+function failureNotice(status: number): string {
+  return status === 429
+    ? "Reme has hit her limit for your network for now. Please try again later."
+    : "Reme couldn't connect right now. Click the orb to try again.";
+}
 
 function MicIcon() {
   return (
@@ -34,6 +41,7 @@ export default function MeetRemy() {
   const [convState, setConvState]       = useState<ConvState>('idle');
   const [remyText,  setRemyText]        = useState('');
   const [userTranscript, setUserTranscript] = useState('');
+  const [notice, setNotice] = useState('');
 
   const activeRef      = useRef(false);
   const historyRef     = useRef<Message[]>([]);
@@ -112,7 +120,8 @@ export default function MeetRemy() {
         body: JSON.stringify({ userText, history: historyRef.current }),
       });
 
-      if (!res.ok || !activeRef.current) { stopAll(); return; }
+      if (!activeRef.current) { stopAll(); return; }
+      if (!res.ok) { stopAll(); setNotice(failureNotice(res.status)); return; }
 
       const replyText = decodeURIComponent(res.headers.get('X-Remy-Text') ?? '');
       setRemyText(replyText);
@@ -135,6 +144,7 @@ export default function MeetRemy() {
 
     activeRef.current = true;
     historyRef.current = [];
+    setNotice('');
     setConvState('loading');
     setRemyText(GREETING);
 
@@ -145,7 +155,8 @@ export default function MeetRemy() {
         body: JSON.stringify({ text: GREETING }),
       });
 
-      if (!res.ok || !activeRef.current) { setConvState('idle'); return; }
+      if (!activeRef.current) { setConvState('idle'); return; }
+      if (!res.ok) { stopAll(); setNotice(failureNotice(res.status)); return; }
 
       historyRef.current = [{ role: 'assistant', content: GREETING }];
       const blob = await res.blob();
@@ -170,7 +181,7 @@ export default function MeetRemy() {
               YOUR AI GUIDE
             </span>
             <h2 className="text-4xl md:text-5xl font-bold mt-4 mb-3">
-              Meet Remy.
+              Meet Reme.
             </h2>
             <p className="text-xl text-gray-400">
               Your AI transaction coordinator. Click the orb to start a conversation.
@@ -180,7 +191,7 @@ export default function MeetRemy() {
           {/* Photo + Orb side-by-side */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-12">
 
-            {/* Remy headshot */}
+            {/* Reme headshot */}
             <div
               className="relative rounded-2xl overflow-hidden shrink-0"
               style={{
@@ -193,7 +204,7 @@ export default function MeetRemy() {
             >
               <Image
                 src="/remi/remi-final.png"
-                alt="Remy — Done Deal AI Transaction Coordinator"
+                alt="Reme — Done Deal AI Transaction Coordinator"
                 fill
                 className="object-cover object-top"
                 priority
@@ -259,10 +270,10 @@ export default function MeetRemy() {
                   }}
                   whileHover={{ scale: 1.06 }}
                   whileTap={{ scale: 0.94 }}
-                  aria-label={isActive ? 'End conversation' : 'Talk to Remy'}
+                  aria-label={isActive ? 'End conversation' : 'Talk to Reme'}
                 >
                   {isSpeaking ? (
-                    /* Audio bars while Remy speaks */
+                    /* Audio bars while Reme speaks */
                     <div className="flex items-center gap-1">
                       {[0, 1, 2, 3, 4].map((bar) => (
                         <motion.div
@@ -302,6 +313,9 @@ export default function MeetRemy() {
 
               {/* Status label */}
               <p className="text-sm text-gray-400 text-center">{STATUS[convState]}</p>
+              {notice && convState === 'idle' && (
+                <p role="status" className="text-sm text-amber-300 text-center max-w-xs">{notice}</p>
+              )}
             </div>
           </div>
 
@@ -317,7 +331,7 @@ export default function MeetRemy() {
               >
                 {remyText && (
                   <div className="bg-white/5 rounded-2xl p-4 border border-[#00BEFF]/20">
-                    <p className="text-xs text-[#00BEFF] font-semibold mb-1 uppercase tracking-wider">Remy</p>
+                    <p className="text-xs text-[#00BEFF] font-semibold mb-1 uppercase tracking-wider">Reme</p>
                     <p className="text-white text-sm leading-relaxed">{remyText}</p>
                   </div>
                 )}

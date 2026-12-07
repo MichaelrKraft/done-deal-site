@@ -12,6 +12,7 @@ import Pricing from '@/components/sections/Pricing';
 import Comparison from '@/components/sections/Comparison';
 import FeatureCards from '@/components/sections/FeatureCards';
 import VoiceDemo from '@/components/sections/VoiceDemo';
+import FAQ from '@/components/sections/FAQ';
 import FinalCTA from '@/components/sections/FinalCTA';
 
 export default function Home() {
@@ -31,6 +32,7 @@ export default function Home() {
         <Pricing />
         <Comparison />
         <FeatureCards />
+        <FAQ />
         <FinalCTA />
       </main>
       <Footer />

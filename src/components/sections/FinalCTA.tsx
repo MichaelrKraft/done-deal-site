@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
+import { APP_SIGNUP_URL } from '@/lib/config';
 
 export default function FinalCTA() {
   return (
@@ -25,7 +26,7 @@ export default function FinalCTA() {
             className="inline-block"
           >
             <Link
-              href="https://app.done-deal.info/signup"
+              href={APP_SIGNUP_URL}
               className="cyan-button inline-block px-12 py-5 rounded-full font-semibold text-xl"
             >
               Start Free Trial
