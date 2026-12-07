@@ -9,14 +9,14 @@ type ConvState = 'idle' | 'loading' | 'speaking' | 'listening' | 'processing';
 interface Message { role: 'user' | 'assistant'; content: string; }
 
 const GREETING =
-  "Hi, I'm Remy — Done Deal's AI transaction coordinator. How can I help you navigate the site?";
+  "Hi, I'm Reme — Done Deal's AI transaction coordinator. How can I help you navigate the site?";
 
 const STATUS: Record<ConvState, string> = {
   idle:       'Click the orb to start a conversation',
-  loading:    'Connecting to Remy...',
-  speaking:   'Remy is speaking...',
+  loading:    'Connecting to Reme...',
+  speaking:   'Reme is speaking...',
   listening:  'Listening — ask anything',
-  processing: 'Remy is thinking...',
+  processing: 'Reme is thinking...',
 };
 
 function MicIcon() {
@@ -170,7 +170,7 @@ export default function MeetRemy() {
               YOUR AI GUIDE
             </span>
             <h2 className="text-4xl md:text-5xl font-bold mt-4 mb-3">
-              Meet Remy.
+              Meet Reme.
             </h2>
             <p className="text-xl text-gray-400">
               Your AI transaction coordinator. Click the orb to start a conversation.
@@ -180,7 +180,7 @@ export default function MeetRemy() {
           {/* Photo + Orb side-by-side */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-12">
 
-            {/* Remy headshot */}
+            {/* Reme headshot */}
             <div
               className="relative rounded-2xl overflow-hidden shrink-0"
               style={{
@@ -193,7 +193,7 @@ export default function MeetRemy() {
             >
               <Image
                 src="/remi/remi-final.png"
-                alt="Remy — Done Deal AI Transaction Coordinator"
+                alt="Reme — Done Deal AI Transaction Coordinator"
                 fill
                 className="object-cover object-top"
                 priority
@@ -259,10 +259,10 @@ export default function MeetRemy() {
                   }}
                   whileHover={{ scale: 1.06 }}
                   whileTap={{ scale: 0.94 }}
-                  aria-label={isActive ? 'End conversation' : 'Talk to Remy'}
+                  aria-label={isActive ? 'End conversation' : 'Talk to Reme'}
                 >
                   {isSpeaking ? (
-                    /* Audio bars while Remy speaks */
+                    /* Audio bars while Reme speaks */
                     <div className="flex items-center gap-1">
                       {[0, 1, 2, 3, 4].map((bar) => (
                         <motion.div
@@ -317,7 +317,7 @@ export default function MeetRemy() {
               >
                 {remyText && (
                   <div className="bg-white/5 rounded-2xl p-4 border border-[#00BEFF]/20">
-                    <p className="text-xs text-[#00BEFF] font-semibold mb-1 uppercase tracking-wider">Remy</p>
+                    <p className="text-xs text-[#00BEFF] font-semibold mb-1 uppercase tracking-wider">Reme</p>
                     <p className="text-white text-sm leading-relaxed">{remyText}</p>
                   </div>
                 )}
