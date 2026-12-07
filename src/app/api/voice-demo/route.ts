@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { validateTtsText } from '@/lib/validation';
 
 const GEMINI_TTS_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
+const TTS_TIMEOUT_MS = 20_000;
 
 // PCM L16 @ 24kHz mono → WAV buffer
 function pcmToWav(pcm: Buffer): Buffer {
@@ -35,56 +38,80 @@ function pcmToWav(pcm: Buffer): Buffer {
 }
 
 export async function POST(request: NextRequest) {
-  const apiKey = process.env.GOOGLE_AI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json({ error: 'TTS not configured' }, { status: 503 });
-  }
+  try {
+    const apiKey = process.env.GOOGLE_AI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json({ error: 'TTS not configured' }, { status: 503 });
+    }
 
-  const { text } = await request.json() as { text: string };
-  if (!text?.trim()) {
-    return NextResponse.json({ error: 'text is required' }, { status: 400 });
-  }
+    const ip = getClientIp(request);
+    const hourly = checkRateLimit('voice-demo-hour', ip, 10, 60 * 60 * 1000);
+    if (!hourly.allowed) return rateLimitResponse(hourly);
+    const daily = checkRateLimit('voice-demo-day', ip, 30, 24 * 60 * 60 * 1000);
+    if (!daily.allowed) return rateLimitResponse(daily);
 
-  const res = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Aoede' },
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const validation = validateTtsText(body);
+    if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 });
+    const text = validation.data;
+
+    let res: Response;
+    try {
+      res = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: 'Aoede' },
+              },
+            },
           },
-        },
+        }),
+        signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
+      });
+    } catch (err) {
+      const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      console.error('[voice-demo] Gemini TTS request failed:', timedOut ? 'timeout' : 'network');
+      return NextResponse.json({ error: 'TTS generation failed' }, { status: timedOut ? 504 : 502 });
+    }
+
+    if (!res.ok) {
+      console.error('[voice-demo] Gemini TTS non-OK:', res.status);
+      return NextResponse.json({ error: 'TTS generation failed' }, { status: 502 });
+    }
+
+    const json = await res.json() as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ inlineData?: { data: string; mimeType: string } }> };
+      }>;
+    };
+
+    const inlineData = json.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+    if (!inlineData?.data) {
+      return NextResponse.json({ error: 'No audio in response' }, { status: 502 });
+    }
+
+    const pcm = Buffer.from(inlineData.data, 'base64');
+    const wav = pcmToWav(pcm);
+
+    return new NextResponse(wav.buffer as ArrayBuffer, {
+      headers: {
+        'Content-Type': 'audio/wav',
+        'Cache-Control': 'public, max-age=86400',
       },
-    }),
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    console.error('[voice-demo] Gemini TTS error:', err);
-    return NextResponse.json({ error: 'TTS generation failed' }, { status: 502 });
+    });
+  } catch (err) {
+    console.error('[voice-demo] Unexpected error:', err instanceof Error ? err.name : 'unknown');
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-
-  const json = await res.json() as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ inlineData?: { data: string; mimeType: string } }> };
-    }>;
-  };
-
-  const inlineData = json.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-  if (!inlineData?.data) {
-    return NextResponse.json({ error: 'No audio in response' }, { status: 502 });
-  }
-
-  const pcm = Buffer.from(inlineData.data, 'base64');
-  const wav = pcmToWav(pcm);
-
-  return new NextResponse(wav.buffer as ArrayBuffer, {
-    headers: {
-      'Content-Type': 'audio/wav',
-      'Cache-Control': 'public, max-age=86400',
-    },
-  });
 }

@@ -19,6 +19,13 @@ const STATUS: Record<ConvState, string> = {
   processing: 'Reme is thinking...',
 };
 
+/** Message shown when a Reme request fails; 429 means the per-visitor limit was hit. */
+function failureNotice(status: number): string {
+  return status === 429
+    ? "Reme has hit her limit for your network for now. Please try again later."
+    : "Reme couldn't connect right now. Click the orb to try again.";
+}
+
 function MicIcon() {
   return (
     <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
@@ -34,6 +41,7 @@ export default function MeetRemy() {
   const [convState, setConvState]       = useState<ConvState>('idle');
   const [remyText,  setRemyText]        = useState('');
   const [userTranscript, setUserTranscript] = useState('');
+  const [notice, setNotice] = useState('');
 
   const activeRef      = useRef(false);
   const historyRef     = useRef<Message[]>([]);
@@ -112,7 +120,8 @@ export default function MeetRemy() {
         body: JSON.stringify({ userText, history: historyRef.current }),
       });
 
-      if (!res.ok || !activeRef.current) { stopAll(); return; }
+      if (!activeRef.current) { stopAll(); return; }
+      if (!res.ok) { stopAll(); setNotice(failureNotice(res.status)); return; }
 
       const replyText = decodeURIComponent(res.headers.get('X-Remy-Text') ?? '');
       setRemyText(replyText);
@@ -135,6 +144,7 @@ export default function MeetRemy() {
 
     activeRef.current = true;
     historyRef.current = [];
+    setNotice('');
     setConvState('loading');
     setRemyText(GREETING);
 
@@ -145,7 +155,8 @@ export default function MeetRemy() {
         body: JSON.stringify({ text: GREETING }),
       });
 
-      if (!res.ok || !activeRef.current) { setConvState('idle'); return; }
+      if (!activeRef.current) { setConvState('idle'); return; }
+      if (!res.ok) { stopAll(); setNotice(failureNotice(res.status)); return; }
 
       historyRef.current = [{ role: 'assistant', content: GREETING }];
       const blob = await res.blob();
@@ -302,6 +313,9 @@ export default function MeetRemy() {
 
               {/* Status label */}
               <p className="text-sm text-gray-400 text-center">{STATUS[convState]}</p>
+              {notice && convState === 'idle' && (
+                <p role="status" className="text-sm text-amber-300 text-center max-w-xs">{notice}</p>
+              )}
             </div>
           </div>
 
