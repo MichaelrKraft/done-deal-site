@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import AnimatedSection from '@/components/AnimatedSection';
+import { trimHistory } from '@/lib/remy-history';
 
 type ConvState = 'idle' | 'loading' | 'speaking' | 'listening' | 'processing';
 interface Message { role: 'user' | 'assistant'; content: string; }
@@ -57,7 +58,10 @@ export default function MeetRemy() {
     const audio = new Audio(url);
     audioRef.current = audio;
     setConvState('speaking');
-    audio.play().catch(() => {});
+    // If playback is blocked, onended never fires; move on instead of sticking in 'speaking'.
+    audio.play().catch(() => {
+      if (audioRef.current === audio) { URL.revokeObjectURL(url); onEnd(); }
+    });
     audio.onended = () => { URL.revokeObjectURL(url); onEnd(); };
     audio.onerror = () => { URL.revokeObjectURL(url); onEnd(); };
   }
@@ -109,10 +113,19 @@ export default function MeetRemy() {
       const res = await fetch('/api/remy-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userText, history: historyRef.current }),
+        body: JSON.stringify({ userText, history: trimHistory(historyRef.current) }),
       });
 
-      if (!res.ok || !activeRef.current) { stopAll(); return; }
+      if (!activeRef.current) { stopAll(); return; }
+      if (!res.ok) {
+        stopAll();
+        setRemyText(
+          res.status === 429
+            ? "I've hit my chat limit for now. Please try again later."
+            : "Sorry, I couldn't answer just now. Click the orb to try again.",
+        );
+        return;
+      }
 
       const replyText = decodeURIComponent(res.headers.get('X-Remy-Text') ?? '');
       setRemyText(replyText);
@@ -145,7 +158,12 @@ export default function MeetRemy() {
         body: JSON.stringify({ text: GREETING }),
       });
 
-      if (!res.ok || !activeRef.current) { setConvState('idle'); return; }
+      if (!activeRef.current) { setConvState('idle'); return; }
+      if (!res.ok) {
+        stopAll();
+        setRemyText("Sorry, I couldn't connect just now. Click the orb to try again.");
+        return;
+      }
 
       historyRef.current = [{ role: 'assistant', content: GREETING }];
       const blob = await res.blob();
