@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { isOriginAllowed } from '@/lib/origin';
+
+// The only caller (MeetRemy) sends a ~100-char greeting; cap stops use as a free TTS proxy.
+const MAX_TEXT = 500;
 
 const GEMINI_TTS_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
@@ -34,36 +39,76 @@ function pcmToWav(pcm: Buffer): Buffer {
   return wav;
 }
 
+/** Returns the trimmed TTS text, or null if it is missing, not a string, or over MAX_TEXT. */
+function parseTtsText(body: unknown): string | null {
+  if (!body || typeof body !== 'object') return null;
+  const text = (body as Record<string, unknown>).text;
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  return trimmed.length === 0 || trimmed.length > MAX_TEXT ? null : trimmed;
+}
+
 export async function POST(request: NextRequest) {
+  try {
+    return await handlePost(request);
+  } catch (err) {
+    console.error('[voice-demo] Unexpected error:', err instanceof Error ? err.message : 'unknown');
+    return NextResponse.json({ error: 'Internal error' }, { status: 500 });
+  }
+}
+
+async function handlePost(request: NextRequest) {
   const apiKey = process.env.GOOGLE_AI_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: 'TTS not configured' }, { status: 503 });
   }
 
-  const { text } = await request.json() as { text: string };
-  if (!text?.trim()) {
-    return NextResponse.json({ error: 'text is required' }, { status: 400 });
+  if (!isOriginAllowed(request.headers.get('origin'))) {
+    return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 });
   }
 
-  const res = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Aoede' },
+  const rl = checkRateLimit('voice-demo', getClientIp(request), 20, 60 * 60 * 1000);
+  if (!rl.allowed) return rateLimitResponse(rl);
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  const text = parseTtsText(body);
+  if (!text) {
+    return NextResponse.json({ error: `text is required (max ${MAX_TEXT} characters)` }, { status: 400 });
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${GEMINI_TTS_URL}?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Aoede' },
+            },
           },
         },
-      },
-    }),
-  });
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      console.error('[voice-demo] Gemini TTS timeout');
+      return NextResponse.json({ error: 'Upstream timeout' }, { status: 504 });
+    }
+    throw err;
+  }
 
   if (!res.ok) {
-    const err = await res.text();
-    console.error('[voice-demo] Gemini TTS error:', err);
+    console.error('[voice-demo] Gemini TTS non-OK:', res.status);
     return NextResponse.json({ error: 'TTS generation failed' }, { status: 502 });
   }
 
