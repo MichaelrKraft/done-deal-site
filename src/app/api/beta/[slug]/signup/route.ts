@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { Resend } from 'resend';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { escapeHtml } from '@/lib/escape-html';
+import { sendTelegramNotification } from '@/lib/telegram';
+import { validateSignup } from '@/lib/signup-validation';
 
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 
 async function sendWelcomeEmail(firstName: string, email: string, brokerageName: string, gotFreeDeal: boolean) {
-  const resend = new Resend(process.env.RESEND_API_KEY);
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://done-deal.co';
+  const safeFirstName = escapeHtml(firstName);
+  const safeBrokerage = escapeHtml(brokerageName);
   const html = `
 <!DOCTYPE html>
 <html>
@@ -23,13 +28,13 @@ async function sendWelcomeEmail(firstName: string, email: string, brokerageName:
         </tr>
         <tr>
           <td style="padding:40px;">
-            <p style="margin:0 0 16px;font-size:16px;color:#2c2420;">Hi ${firstName},</p>
+            <p style="margin:0 0 16px;font-size:16px;color:#2c2420;">Hi ${safeFirstName},</p>
             ${gotFreeDeal ? `
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#5a4e45;">
-              You're in — and you claimed a <strong>free deal</strong> as part of the ${brokerageName} beta. I'll coordinate your first transaction at no cost so you can see exactly what I do.
+              You're in — and you claimed a <strong>free deal</strong> as part of the ${safeBrokerage} beta. I'll coordinate your first transaction at no cost so you can see exactly what I do.
             </p>` : `
             <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#5a4e45;">
-              You're on the list for the ${brokerageName} beta. I'll reach out as soon as your spot opens up.
+              You're on the list for the ${safeBrokerage} beta. I'll reach out as soon as your spot opens up.
             </p>`}
             <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#5a4e45;">
               I'm Reme — your AI transaction coordinator. I handle paperwork, track deadlines, and make sure nothing falls through the cracks so you can focus on closing.
@@ -82,7 +87,9 @@ async function sendWelcomeEmail(firstName: string, email: string, brokerageName:
 </html>`;
 
   try {
-    await resend.emails.send({
+    // Constructed inside try: Resend throws synchronously when RESEND_API_KEY is unset.
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: [email],
       subject: gotFreeDeal
@@ -90,43 +97,46 @@ async function sendWelcomeEmail(firstName: string, email: string, brokerageName:
         : `You're on the list, ${firstName} — Done Deal beta`,
       html,
     });
+    if (error) console.error('[WelcomeEmail] Failed to send:', error.name, error.message);
   } catch (err) {
-    console.error('[WelcomeEmail] Failed to send:', err);
+    console.error('[WelcomeEmail] Failed to send:', err instanceof Error ? err.message : 'unknown');
   }
-}
-
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
-
-async function sendTelegramNotification(text: string) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
-  });
 }
 
 type Params = { params: Promise<{ slug: string }> };
 
+function serverError(step: string, err: { code?: string; message: string }) {
+  console.error(`[beta-signup] ${step} failed:`, err.code ?? '', err.message);
+  return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
+}
+
 export async function POST(request: Request, { params }: Params) {
   try {
     const { slug } = await params;
-    const body = await request.json();
-    const { firstName, lastName, email, phone } = body;
 
-    if (!firstName || !lastName || !email || !phone) {
-      return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
+    // Generous per-IP limit: event signups often share one venue Wi-Fi address.
+    const rl = checkRateLimit('beta-signup', getClientIp(request), 30, 60 * 60 * 1000);
+    if (!rl.allowed) return rateLimitResponse(rl);
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
+    const validation = validateSignup(body);
+    if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 });
+    const { firstName, lastName, email, phone } = validation.data;
 
     // Verify brokerage exists and is active
-    const { data: brokerage } = await supabaseAdmin
+    const { data: brokerage, error: brokerageError } = await supabaseAdmin
       .from('beta_brokerages')
       .select('name, free_deal_limit, source_tag')
       .eq('slug', slug)
       .eq('active', true)
-      .single();
+      .maybeSingle();
 
+    if (brokerageError) return serverError('brokerage lookup', brokerageError);
     if (!brokerage) {
       return NextResponse.json({ error: 'Invalid brokerage' }, { status: 404 });
     }
@@ -134,53 +144,62 @@ export async function POST(request: Request, { params }: Params) {
     const { free_deal_limit: limit, name: brokerageName, source_tag: source } = brokerage;
 
     // Check for duplicate email within this brokerage
-    const { data: existing } = await supabaseAdmin
+    const { data: existing, error: existingError } = await supabaseAdmin
       .from('beta_signups')
       .select('id')
       .eq('brokerage_slug', slug)
-      .eq('email', email.toLowerCase())
-      .single();
+      .eq('email', email)
+      .limit(1)
+      .maybeSingle();
 
+    if (existingError) return serverError('duplicate check', existingError);
     if (existing) {
       return NextResponse.json({ error: 'This email has already claimed a spot.' }, { status: 409 });
     }
 
     // Count current signups for this brokerage
-    const { count } = await supabaseAdmin
+    const { count, error: countError } = await supabaseAdmin
       .from('beta_signups')
       .select('*', { count: 'exact', head: true })
       .eq('brokerage_slug', slug);
 
-    const currentCount = count ?? 0;
-    const gotFreeDeal = currentCount < limit;
-    const spotNumber = currentCount + 1;
+    if (countError || count === null) {
+      return serverError('count', countError ?? { message: 'null count' });
+    }
+
+    const gotFreeDeal = count < limit;
+    const spotNumber = count + 1;
 
     const { error: insertError } = await supabaseAdmin
       .from('beta_signups')
       .insert({
         brokerage_slug: slug,
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        phone,
         free_deal: gotFreeDeal,
         spot_number: spotNumber,
         source,
       });
 
-    if (insertError) throw insertError;
+    if (insertError?.code === '23505') {
+      return NextResponse.json({ error: 'This email has already claimed a spot.' }, { status: 409 });
+    }
+    if (insertError) return serverError('insert', insertError);
 
-    // Send welcome email and Telegram notification in parallel
-    void sendWelcomeEmail(firstName.trim(), email.toLowerCase().trim(), brokerageName, gotFreeDeal);
+    // Fire-and-forget: neither notification may fail the signup once it is saved.
+    void sendWelcomeEmail(firstName, email, brokerageName, gotFreeDeal);
 
     const dealStatus = gotFreeDeal ? `✅ FREE DEAL — Spot #${spotNumber}` : `📋 Waitlisted (no free deal)`;
     await sendTelegramNotification(
-      `🎯 <b>New Beta Signup — ${brokerageName}!</b>\n\n` +
+      `🎯 <b>New Beta Signup — ${escapeHtml(brokerageName)}!</b>\n\n` +
       `${dealStatus}\n\n` +
-      `👤 ${firstName} ${lastName}\n` +
-      `📧 ${email}\n` +
-      `📱 ${phone}\n\n` +
-      `${gotFreeDeal ? `${limit - spotNumber} free deals remaining` : 'All free deals claimed'}`
+      `👤 ${escapeHtml(firstName)} ${escapeHtml(lastName)}\n` +
+      `📧 ${escapeHtml(email)}\n` +
+      `📱 ${escapeHtml(phone)}\n\n` +
+      `${gotFreeDeal ? `${limit - spotNumber} free deals remaining` : 'All free deals claimed'}`,
+      'beta-signup',
     );
 
     return NextResponse.json({
@@ -190,7 +209,7 @@ export async function POST(request: Request, { params }: Params) {
       remaining: Math.max(0, limit - spotNumber),
     });
   } catch (error) {
-    console.error('Signup error:', error);
+    console.error('[beta-signup] Unexpected error:', error instanceof Error ? error.message : 'unknown');
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }
