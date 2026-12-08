@@ -35,13 +35,19 @@ export default function YourCastleSignup() {
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
-    const res = await fetch('/api/yourcastle/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-
-    const result = await res.json();
+    let res: Response;
+    let result: { error?: string; gotFreeDeal: boolean; spotNumber: number; remaining: number };
+    try {
+      res = await fetch('/api/yourcastle/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      result = await res.json();
+    } catch {
+      setServerError("We couldn't reach the server. Check your connection and try again.");
+      return;
+    }
 
     if (!res.ok) {
       setServerError(result.error || 'Something went wrong. Please try again.');
