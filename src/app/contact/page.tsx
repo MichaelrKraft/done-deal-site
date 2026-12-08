@@ -39,13 +39,20 @@ export default function ContactPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to send message');
+        // The API returns specific, user-safe messages (invalid email, rate limit, etc.).
+        const body: unknown = await response.json().catch(() => null);
+        const serverMessage =
+          body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+            ? body.error
+            : null;
+        setError(serverMessage ?? "We couldn't send your message. Please try again in a moment.");
+        return;
       }
 
       setIsSubmitted(true);
       reset();
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
+    } catch {
+      setError("We couldn't reach the server. Check your connection and try again.");
     } finally {
       setIsSubmitting(false);
     }

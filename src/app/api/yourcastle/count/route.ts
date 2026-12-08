@@ -8,11 +8,13 @@ export async function GET() {
     .from('yourcastle_signups')
     .select('*', { count: 'exact', head: true });
 
-  if (error) {
-    return NextResponse.json({ claimed: 0, remaining: FREE_DEAL_LIMIT, limit: FREE_DEAL_LIMIT });
+  if (error || count === null) {
+    // Never report a fake "all spots open" count when the database is unreachable.
+    console.error('[yourcastle-count] count failed:', error?.code ?? '', error?.message ?? 'null count');
+    return NextResponse.json({ error: 'Could not load the spot count' }, { status: 500 });
   }
 
-  const claimed = count ?? 0;
+  const claimed = count;
   const remaining = Math.max(0, FREE_DEAL_LIMIT - claimed);
 
   return NextResponse.json({ claimed, remaining, limit: FREE_DEAL_LIMIT });

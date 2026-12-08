@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { fetchRemaining } from '@/lib/fetch-remaining';
 
 type FormData = {
   firstName: string;
@@ -28,10 +29,9 @@ export default function BetaSignup({ config }: { config: BrokerageConfig }) {
 
   useEffect(() => {
     const fetchCount = () =>
-      fetch(`/api/beta/${config.slug}/count`)
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
+      fetchRemaining(`/api/beta/${config.slug}/count`).then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
     fetchCount();
     const interval = setInterval(fetchCount, 15000);
@@ -40,13 +40,19 @@ export default function BetaSignup({ config }: { config: BrokerageConfig }) {
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
-    const res = await fetch(`/api/beta/${config.slug}/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-
-    const result = await res.json();
+    let res: Response;
+    let result: { error?: string; gotFreeDeal: boolean; spotNumber: number; remaining: number };
+    try {
+      res = await fetch(`/api/beta/${config.slug}/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      result = await res.json();
+    } catch {
+      setServerError("We couldn't reach the server. Check your connection and try again.");
+      return;
+    }
 
     if (!res.ok) {
       setServerError(result.error || 'Something went wrong. Please try again.');

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { fetchRemaining } from '@/lib/fetch-remaining';
 
 type FormData = {
   firstName: string;
@@ -21,28 +22,32 @@ export default function YourCastleSignup() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>();
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining));
+    const fetchCount = () =>
+      fetchRemaining('/api/yourcastle/count').then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
-    const interval = setInterval(() => {
-      fetch('/api/yourcastle/count')
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining));
-    }, 15000);
+    fetchCount();
+    const interval = setInterval(fetchCount, 15000);
 
     return () => clearInterval(interval);
   }, []);
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
-    const res = await fetch('/api/yourcastle/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-
-    const result = await res.json();
+    let res: Response;
+    let result: { error?: string; gotFreeDeal: boolean; spotNumber: number; remaining: number };
+    try {
+      res = await fetch('/api/yourcastle/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      result = await res.json();
+    } catch {
+      setServerError("We couldn't reach the server. Check your connection and try again.");
+      return;
+    }
 
     if (!res.ok) {
       setServerError(result.error || 'Something went wrong. Please try again.');

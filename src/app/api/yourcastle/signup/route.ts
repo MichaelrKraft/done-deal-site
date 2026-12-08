@@ -1,73 +1,87 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { escapeHtml } from '@/lib/escape-html';
+import { sendTelegramNotification } from '@/lib/telegram';
+import { validateSignup } from '@/lib/signup-validation';
 
 const FREE_DEAL_LIMIT = parseInt(process.env.YOURCASTLE_FREE_DEAL_LIMIT || '20');
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
-async function sendTelegramNotification(text: string) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
-  });
+function serverError(step: string, err: { code?: string; message: string }) {
+  console.error(`[yourcastle-signup] ${step} failed:`, err.code ?? '', err.message);
+  return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { firstName, lastName, email, phone } = body;
+    // Generous per-IP limit: event signups often share one venue Wi-Fi address.
+    const rl = checkRateLimit('yourcastle-signup', getClientIp(request), 30, 60 * 60 * 1000);
+    if (!rl.allowed) return rateLimitResponse(rl);
 
-    if (!firstName || !lastName || !email || !phone) {
-      return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
+    const validation = validateSignup(body);
+    if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: 400 });
+    const { firstName, lastName, email, phone } = validation.data;
 
     // Check for duplicate email
-    const { data: existing } = await supabaseAdmin
+    const { data: existing, error: existingError } = await supabaseAdmin
       .from('yourcastle_signups')
       .select('id')
-      .eq('email', email.toLowerCase())
-      .single();
+      .eq('email', email)
+      .limit(1)
+      .maybeSingle();
 
+    if (existingError) return serverError('duplicate check', existingError);
     if (existing) {
       return NextResponse.json({ error: 'This email has already claimed a spot.' }, { status: 409 });
     }
 
     // Get current count to determine free deal eligibility
-    const { count } = await supabaseAdmin
+    const { count, error: countError } = await supabaseAdmin
       .from('yourcastle_signups')
       .select('*', { count: 'exact', head: true });
 
-    const currentCount = count ?? 0;
-    const gotFreeDeal = currentCount < FREE_DEAL_LIMIT;
-    const spotNumber = currentCount + 1;
+    if (countError || count === null) {
+      return serverError('count', countError ?? { message: 'null count' });
+    }
+
+    const gotFreeDeal = count < FREE_DEAL_LIMIT;
+    const spotNumber = count + 1;
 
     // Insert signup
     const { error: insertError } = await supabaseAdmin
       .from('yourcastle_signups')
       .insert({
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        phone,
         brokerage: 'Your Castle Real Estate',
         free_deal: gotFreeDeal,
         spot_number: spotNumber,
         source: 'yourcastle-event-2026',
       });
 
-    if (insertError) throw insertError;
+    if (insertError?.code === '23505') {
+      return NextResponse.json({ error: 'This email has already claimed a spot.' }, { status: 409 });
+    }
+    if (insertError) return serverError('insert', insertError);
 
-    // Send Telegram notification
+    // Send Telegram notification (never throws, so a saved signup always returns success)
     const dealStatus = gotFreeDeal ? `✅ FREE DEAL — Spot #${spotNumber}` : `📋 Waitlisted (no free deal)`;
     await sendTelegramNotification(
       `🎯 <b>New Your Castle Signup!</b>\n\n` +
       `${dealStatus}\n\n` +
-      `👤 ${firstName} ${lastName}\n` +
-      `📧 ${email}\n` +
-      `📱 ${phone}\n\n` +
-      `${gotFreeDeal ? `${FREE_DEAL_LIMIT - spotNumber} free deals remaining` : 'All free deals claimed'}`
+      `👤 ${escapeHtml(firstName)} ${escapeHtml(lastName)}\n` +
+      `📧 ${escapeHtml(email)}\n` +
+      `📱 ${escapeHtml(phone)}\n\n` +
+      `${gotFreeDeal ? `${FREE_DEAL_LIMIT - spotNumber} free deals remaining` : 'All free deals claimed'}`,
+      'yourcastle-signup',
     );
 
     return NextResponse.json({
@@ -77,7 +91,7 @@ export async function POST(request: Request) {
       remaining: Math.max(0, FREE_DEAL_LIMIT - spotNumber),
     });
   } catch (error) {
-    console.error('Signup error:', error);
+    console.error('[yourcastle-signup] Unexpected error:', error instanceof Error ? error.message : 'unknown');
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

@@ -678,3 +678,17 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+### Review (NightAgent 2026-12-08, commit a42483a)
+
+Shipped `/docs` (sprint A and B together): route + metadata, two-column layout, sticky TOC with scroll-spy (collapsible `<details>` under 768px), anchored sections with hover `#` link, `Callout` (info / note / warning / placeholder), Navbar "Docs" link, FAQPage JSON-LD.
+
+- **Real content (8 + partial):** Overview, Getting Started, Your Daily Workflow, Transactions, Deadlines & Calendar, Security & Privacy, Pricing, Support & FAQ. Each file's header comment cites its source (`faqs.ts`, `Hero.tsx`, `Benefits.tsx`, `HowItWorks.tsx`, `TCNotepad.tsx`, `Pricing.tsx`).
+- **Partial:** Documents & Forms (TCNotepad document items + DocuSign; form library is a placeholder), Integrations (FAQ answer; CTM is a placeholder).
+- **Placeholder only:** Vendors, Parties & Communication, Compliance.
+- FAQ copy moved from `FAQ.tsx` to `src/data/faqs.ts` so the homepage FAQ, the docs and the JSON-LD share one source (no retyping).
+- Pricing section mirrors the homepage (`$197`/transaction, `$997`/yr up to 10, `$2,500`/yr unlimited). The spec's "$59/mo AI TC add-on" is not in the repo, so it is not on the page.
+- Navbar has no "Contact" link today, so "Docs" sits after "Pricing".
+- Not done tonight: `npm run build`, push, Render deploy, live smoke test (no builds/pushes on overnight runs).
+
+Open followups for Mike (unchanged): 1) CTM integration capabilities, 2) supported CREC forms list, 3) vendor system copy, 4) compliance checks list, 5) current pricing truth.

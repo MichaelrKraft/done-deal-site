@@ -27,7 +27,10 @@ export default function VoiceDemo() {
     audioRef.current = audio;
     setState('speaking');
     setActiveIdx(questionIdx);
-    audio.play();
+    // play() rejects when blocked or interrupted; without this the orb stays 'speaking'.
+    audio.play().catch(() => {
+      if (audioRef.current === audio) setState('done');
+    });
     audio.onended = () => setState('done');
     audio.onerror = () => setState('done');
   };
