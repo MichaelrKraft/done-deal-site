@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { fetchRemaining } from '@/lib/fetch-remaining';
 
 type FormData = {
   firstName: string;
@@ -28,10 +29,9 @@ export default function BetaSignup({ config }: { config: BrokerageConfig }) {
 
   useEffect(() => {
     const fetchCount = () =>
-      fetch(`/api/beta/${config.slug}/count`)
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
+      fetchRemaining(`/api/beta/${config.slug}/count`).then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
     fetchCount();
     const interval = setInterval(fetchCount, 15000);

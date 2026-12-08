@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { fetchRemaining } from '@/lib/fetch-remaining';
 import DotGrid from '@/components/DotGrid';
 
 const fadeUp = (delay: number) => ({
@@ -14,18 +15,14 @@ export default function YourCastleHero() {
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining))
-      .catch(() => setRemaining(null));
+    const fetchCount = () =>
+      fetchRemaining('/api/yourcastle/count').then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
+    fetchCount();
     // Poll every 30 seconds
-    const interval = setInterval(() => {
-      fetch('/api/yourcastle/count')
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
-    }, 30000);
+    const interval = setInterval(fetchCount, 30000);
 
     return () => clearInterval(interval);
   }, []);

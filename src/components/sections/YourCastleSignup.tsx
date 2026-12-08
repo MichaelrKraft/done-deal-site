@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { fetchRemaining } from '@/lib/fetch-remaining';
 
 type FormData = {
   firstName: string;
@@ -21,15 +22,13 @@ export default function YourCastleSignup() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>();
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining));
+    const fetchCount = () =>
+      fetchRemaining('/api/yourcastle/count').then((n) => {
+        if (n !== null) setRemaining(n);
+      });
 
-    const interval = setInterval(() => {
-      fetch('/api/yourcastle/count')
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining));
-    }, 15000);
+    fetchCount();
+    const interval = setInterval(fetchCount, 15000);
 
     return () => clearInterval(interval);
   }, []);
