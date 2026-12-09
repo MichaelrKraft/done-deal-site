@@ -1,14 +1,26 @@
 #!/usr/bin/env bash
-# Smoke test for done-deal-site /api/contact and /api/remy-chat
+# Smoke test for done-deal-site API routes: contact, remy-chat, voice-demo,
+# beta/[slug]/signup, yourcastle/signup.
 # Usage: ./scripts/smoke-test.sh [BASE_URL]
 # Default BASE_URL: http://localhost:3000
 # Example: ./scripts/smoke-test.sh https://done-deal.co
+#
+# SAFETY: by default every request is INVALID or blocked (400/403/429) before any
+# side effect: no DB insert, no email, no Telegram, no Gemini call. Each route runs
+# its rate limit and validation before touching Supabase/Resend/Telegram/Gemini.
+# The two "happy path" cases (a real contact row + email + Telegram, and a paid
+# Gemini chat call) only run with SMOKE_LIVE=1.
+#
+# The rate limiter is in-memory: it resets when the server restarts, and its
+# counters persist between runs until then. Each check uses its own fake
+# X-Forwarded-For IP so a re-run within the hour still passes.
 
 set -u
 
 BASE="${1:-http://localhost:3000}"
+SMOKE_LIVE="${SMOKE_LIVE:-0}"
 
-# Origin must match the allowlist in src/app/api/remy-chat/route.ts.
+# Origin must match the allowlist in src/lib/origin.ts.
 # For local dev (any port), use a known-allowed origin so the script works
 # regardless of which port Next.js picked (3000, 3001, 3003, etc).
 if [[ "$BASE" == http://localhost* ]]; then
@@ -46,19 +58,30 @@ check() {
 # ---------- /api/contact ----------
 echo -e "${CYAN}/api/contact${RESET}"
 
-# 1. Happy path
-code=$(curl -s -o /tmp/dd_smoke_body.txt -w "%{http_code}" -X POST "${BASE}/api/contact" \
-  -H 'Content-Type: application/json' \
-  -H 'X-Forwarded-For: 10.99.99.10' \
-  -d '{"name":"Smoke Test","email":"smoke-test@example.com","message":"automated smoke test — ignore"}')
-body=$(cat /tmp/dd_smoke_body.txt 2>/dev/null | head -c 200)
-hint=""
-if [[ "$code" == "500" && "$body" == *"Failed to save"* ]]; then
-  hint="(Supabase insert failed — did you run the migration?)"
-elif [[ "$code" == "500" ]]; then
-  hint="(body: $body)"
+# 1. Happy path (LIVE ONLY: inserts a row, sends an email and a Telegram ping)
+if [[ "$SMOKE_LIVE" == "1" ]]; then
+  code=$(curl -s -o /tmp/dd_smoke_body.txt -w "%{http_code}" -X POST "${BASE}/api/contact" \
+    -H 'Content-Type: application/json' \
+    -H 'X-Forwarded-For: 10.99.99.10' \
+    -d '{"name":"Smoke Test","email":"smoke-test@example.com","message":"automated smoke test — ignore"}')
+  body=$(cat /tmp/dd_smoke_body.txt 2>/dev/null | head -c 200)
+  hint=""
+  if [[ "$code" == "500" && "$body" == *"Failed to save"* ]]; then
+    hint="(Supabase insert failed — did you run the migration?)"
+  elif [[ "$code" == "500" ]]; then
+    hint="(body: $body)"
+  fi
+  check "happy path → 200" "200" "$code" "$hint"
+else
+  echo -e "  ${YELLOW}SKIP${RESET}  happy path  (side effects; set SMOKE_LIVE=1 to run)"
 fi
-check "happy path → 200" "200" "$code" "$hint"
+
+# 1b. Malformed JSON
+code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/contact" \
+  -H 'Content-Type: application/json' \
+  -H 'X-Forwarded-For: 10.99.99.14' \
+  -d 'not json')
+check "malformed JSON → 400" "400" "$code"
 
 # 2. Honeypot
 code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/contact" \
@@ -81,13 +104,14 @@ code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/contact" \
   -d '{"name":"x","email":"not-an-email","message":"hi"}')
 check "invalid email → 400" "400" "$code"
 
-# 5. Rate limit (6th request from same IP within an hour)
+# 5. Rate limit (6th request from same IP within an hour). Bodies have an invalid
+# email: the limiter counts them (it runs before validation) and nothing is saved.
 codes=""
 for i in 1 2 3 4 5 6; do
   c=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/contact" \
     -H 'Content-Type: application/json' \
     -H 'X-Forwarded-For: 10.99.99.99' \
-    -d "{\"name\":\"rate-test\",\"email\":\"rate${i}@x.com\",\"message\":\"rate\"}")
+    -d "{\"name\":\"rate-test\",\"email\":\"not-an-email-${i}\",\"message\":\"rate\"}")
   codes="${codes}${c} "
 done
 last=$(echo $codes | awk '{print $NF}')
@@ -98,13 +122,18 @@ echo
 # ---------- /api/remy-chat ----------
 echo -e "${CYAN}/api/remy-chat${RESET}"
 
-# 1. Happy path (skip if it would hit the cost ceiling — just check structural response)
-code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/remy-chat" \
-  -H 'Content-Type: application/json' \
-  -H 'Origin: '"${ORIGIN}" \
-  -H 'X-Forwarded-For: 10.99.99.100' \
-  -d '{"userText":"What does Done Deal do?","history":[]}')
-if [[ "$code" == "503" ]]; then
+# 1. Happy path (LIVE ONLY: a paid Gemini chat + TTS call)
+code="skipped"
+if [[ "$SMOKE_LIVE" == "1" ]]; then
+  code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/remy-chat" \
+    -H 'Content-Type: application/json' \
+    -H 'Origin: '"${ORIGIN}" \
+    -H 'X-Forwarded-For: 10.99.99.100' \
+    -d '{"userText":"What does Done Deal do?","history":[]}')
+fi
+if [[ "$code" == "skipped" ]]; then
+  echo -e "  ${YELLOW}SKIP${RESET}  happy path  (paid Gemini call; set SMOKE_LIVE=1 to run)"
+elif [[ "$code" == "503" ]]; then
   echo -e "  ${YELLOW}SKIP${RESET}  happy path  (GOOGLE_AI_API_KEY missing — 503)"
 elif [[ "$code" == "502" ]]; then
   echo -e "  ${YELLOW}SKIP${RESET}  happy path  (Gemini upstream returned non-OK — 502; check key validity and model availability)"
@@ -146,14 +175,15 @@ code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/remy-chat" \
   -d '{"userText":"hi","history":[{"role":"system","content":"x"}]}')
 check "malformed history → 400" "400" "$code"
 
-# 6. Rate limit (11th request from same IP → 429)
+# 6. Rate limit (11th request from same IP → 429). Empty userText is a 400, so no
+# Gemini call is made; the limiter still counts it (it runs before validation).
 codes=""
 for i in $(seq 1 11); do
   c=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/remy-chat" \
     -H 'Content-Type: application/json' \
     -H 'Origin: '"${ORIGIN}" \
     -H 'X-Forwarded-For: 10.99.99.200' \
-    -d '{"userText":"x","history":[]}')
+    -d '{"userText":"","history":[]}')
   codes="${codes}${c} "
 done
 last=$(echo $codes | awk '{print $NF}')
@@ -218,5 +248,45 @@ else
 fi
 
 echo
+
+# ---------- signup routes ----------
+# Every body below is invalid, so each request stops at the rate limit or validation
+# step, before the brokerage lookup, duplicate check, insert, email or Telegram ping.
+signup_checks() {
+  local label="$1" url="$2" ipbase="$3"
+  echo -e "${CYAN}${label}${RESET}"
+
+  code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$url" \
+    -H 'Content-Type: application/json' -H "X-Forwarded-For: ${ipbase}.1" \
+    -d '{"firstName":"Smoke","lastName":"Test","email":"not-an-email","phone":"5555555555"}')
+  check "bad email → 400" "400" "$code"
+
+  code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$url" \
+    -H 'Content-Type: application/json' -H "X-Forwarded-For: ${ipbase}.2" \
+    -d '{"firstName":123,"lastName":"Test","email":"smoke@example.com","phone":"5555555555"}')
+  check "non-string field → 400" "400" "$code"
+
+  code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$url" \
+    -H 'Content-Type: application/json' -H "X-Forwarded-For: ${ipbase}.3" \
+    -d 'not json')
+  check "malformed JSON → 400" "400" "$code"
+
+  # Rate limit 5/hr/IP: five empty bodies (400 each) then the 6th → 429.
+  codes=""
+  for i in 1 2 3 4 5 6; do
+    c=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$url" \
+      -H 'Content-Type: application/json' -H "X-Forwarded-For: ${ipbase}.4" \
+      -d '{}')
+    codes="${codes}${c} "
+  done
+  last=$(echo $codes | awk '{print $NF}')
+  check "6th request → 429" "429" "$last" "(sequence: $codes)"
+  echo
+}
+
+# The slug does not need to exist: validation rejects the body before the lookup.
+signup_checks "/api/beta/[slug]/signup" "${BASE}/api/beta/smoke-test-slug/signup" "10.99.97"
+signup_checks "/api/yourcastle/signup" "${BASE}/api/yourcastle/signup" "10.99.96"
+
 echo -e "${CYAN}Result: ${GREEN}${PASS} passed${RESET}, ${RED}${FAIL} failed${RESET}"
 [[ $FAIL -eq 0 ]] && exit 0 || exit 1

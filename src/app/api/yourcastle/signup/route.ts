@@ -1,72 +1,97 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { validateSignup } from '@/lib/validate';
+import { escapeHtml } from '@/lib/escape-html';
 
 const FREE_DEAL_LIMIT = parseInt(process.env.YOURCASTLE_FREE_DEAL_LIMIT || '20');
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+const SERVER_ERROR = 'Something went wrong. Please try again.';
 
+/** Best-effort Telegram ping; never throws, so it cannot fail a saved signup. */
 async function sendTelegramNotification(text: string) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
-  });
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) console.error('[yourcastle-signup] Telegram non-OK:', res.status);
+  } catch (err) {
+    console.error('[yourcastle-signup] Telegram failed:', err instanceof Error ? err.name : 'unknown');
+  }
 }
 
+// Order matters: rate limit and validation run before any database read, insert or message.
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { firstName, lastName, email, phone } = body;
+    const rl = checkRateLimit('yourcastle-signup', getClientIp(request), 5, 60 * 60 * 1000);
+    if (!rl.allowed) return rateLimitResponse(rl);
 
-    if (!firstName || !lastName || !email || !phone) {
-      return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
+    const result = validateSignup(body);
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+    const { firstName, lastName, email, phone } = result.data;
 
-    // Check for duplicate email
-    const { data: existing } = await supabaseAdmin
+    // maybeSingle: zero rows is data=null with no error; a real failure sets error.
+    const { data: existing, error: existingError } = await supabaseAdmin
       .from('yourcastle_signups')
       .select('id')
-      .eq('email', email.toLowerCase())
-      .single();
-
+      .eq('email', email)
+      .maybeSingle();
+    if (existingError) {
+      console.error('[yourcastle-signup] Duplicate check failed:', existingError.code);
+      return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
+    }
     if (existing) {
       return NextResponse.json({ error: 'This email has already claimed a spot.' }, { status: 409 });
     }
 
-    // Get current count to determine free deal eligibility
-    const { count } = await supabaseAdmin
+    // A failed count must not read as 0 (that would hand out free deal #1 again).
+    const { count, error: countError } = await supabaseAdmin
       .from('yourcastle_signups')
       .select('*', { count: 'exact', head: true });
+    if (countError || count === null) {
+      console.error('[yourcastle-signup] Count failed:', countError?.code ?? 'null count');
+      return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
+    }
 
-    const currentCount = count ?? 0;
-    const gotFreeDeal = currentCount < FREE_DEAL_LIMIT;
-    const spotNumber = currentCount + 1;
+    const gotFreeDeal = count < FREE_DEAL_LIMIT;
+    const spotNumber = count + 1;
 
-    // Insert signup
     const { error: insertError } = await supabaseAdmin
       .from('yourcastle_signups')
       .insert({
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        phone,
         brokerage: 'Your Castle Real Estate',
         free_deal: gotFreeDeal,
         spot_number: spotNumber,
         source: 'yourcastle-event-2026',
       });
 
-    if (insertError) throw insertError;
+    if (insertError) {
+      console.error('[yourcastle-signup] Insert failed:', insertError.code);
+      return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
+    }
 
-    // Send Telegram notification
     const dealStatus = gotFreeDeal ? `✅ FREE DEAL — Spot #${spotNumber}` : `📋 Waitlisted (no free deal)`;
     await sendTelegramNotification(
       `🎯 <b>New Your Castle Signup!</b>\n\n` +
       `${dealStatus}\n\n` +
-      `👤 ${firstName} ${lastName}\n` +
-      `📧 ${email}\n` +
-      `📱 ${phone}\n\n` +
+      `👤 ${escapeHtml(firstName)} ${escapeHtml(lastName)}\n` +
+      `📧 ${escapeHtml(email)}\n` +
+      `📱 ${escapeHtml(phone)}\n\n` +
       `${gotFreeDeal ? `${FREE_DEAL_LIMIT - spotNumber} free deals remaining` : 'All free deals claimed'}`
     );
 
@@ -76,8 +101,8 @@ export async function POST(request: Request) {
       spotNumber,
       remaining: Math.max(0, FREE_DEAL_LIMIT - spotNumber),
     });
-  } catch (error) {
-    console.error('Signup error:', error);
-    return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
+  } catch (err) {
+    console.error('[yourcastle-signup] Unexpected error:', err instanceof Error ? err.name : 'unknown');
+    return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
   }
 }
