@@ -13,10 +13,16 @@ import Comparison from '@/components/sections/Comparison';
 import FeatureCards from '@/components/sections/FeatureCards';
 import VoiceDemo from '@/components/sections/VoiceDemo';
 import FinalCTA from '@/components/sections/FinalCTA';
+import FAQ from '@/components/sections/FAQ';
+import { faqs, faqPageJsonLd, jsonLdString } from '@/components/sections/faqs';
 
 export default function Home() {
   return (
     <div className="theme-light min-h-screen">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(faqPageJsonLd(faqs)) }}
+      />
       <Navbar />
       <main>
         <Hero />
@@ -30,6 +36,7 @@ export default function Home() {
         <ROICalculator />
         <Pricing />
         <Comparison />
+        <FAQ />
         <FeatureCards />
         <FinalCTA />
       </main>
