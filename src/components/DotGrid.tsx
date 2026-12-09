@@ -23,11 +23,12 @@ export default function DotGrid({
   const mouseRef = useRef({ x: -1000, y: -1000 });
   const rafRef = useRef<number>(0);
 
-  const draw = useCallback(() => {
+  /** Draws one frame; returns false when there is nothing to draw on (stops the loop). */
+  const draw = useCallback((): boolean => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return false;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return false;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -61,7 +62,7 @@ export default function DotGrid({
       }
     }
     ctx.globalAlpha = 1;
-    rafRef.current = requestAnimationFrame(draw);
+    return true;
   }, [color, dotSize, spacing, glowRadius, glowIntensity]);
 
   useEffect(() => {
@@ -89,8 +90,13 @@ export default function DotGrid({
       mouseRef.current = { x: -1000, y: -1000 };
     };
 
+    // The loop lives here, not inside draw, so draw never references itself.
+    const loop = () => {
+      if (draw()) rafRef.current = requestAnimationFrame(loop);
+    };
+
     resize();
-    rafRef.current = requestAnimationFrame(draw);
+    rafRef.current = requestAnimationFrame(loop);
 
     window.addEventListener("resize", resize);
     section.addEventListener("mousemove", handleMouseMove);
