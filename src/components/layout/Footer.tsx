@@ -42,16 +42,11 @@ export default function Footer() {
                 </li>
                 <li>
                   <a
-                    href="https://www.app.appointwise.io/"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href="https://app.done-deal.info/login"
                     className="text-gray-400 hover:text-white transition-colors"
                   >
                     Login
                   </a>
-                </li>
-                <li>
-                  <span className="text-gray-500 text-sm">Access your billing</span>
                 </li>
               </ul>
             </div>

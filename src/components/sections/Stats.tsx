@@ -52,7 +52,7 @@ function Counter({ end, suffix = '', prefix = '', duration = 2 }: CounterProps) 
 
 const stats = [
   { value: 21, suffix: '+', label: 'Hours Saved Per Transaction' },
-  { value: 50, prefix: '$', suffix: '', label: 'Average Cost Per Deal' },
+  { value: 99, prefix: '$', suffix: '', label: 'Average Cost Per Deal' },
   { value: 99, suffix: '.9%', label: 'Uptime' },
 ];
 
