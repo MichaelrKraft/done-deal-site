@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import Hero from '@/components/sections/Hero';
@@ -15,6 +16,11 @@ import VoiceDemo from '@/components/sections/VoiceDemo';
 import FinalCTA from '@/components/sections/FinalCTA';
 import FAQ from '@/components/sections/FAQ';
 import { faqs, faqPageJsonLd, jsonLdString } from '@/components/sections/faqs';
+
+// Canonical is set per page, not in the root layout, so other routes do not inherit "/".
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
 
 export default function Home() {
   return (
