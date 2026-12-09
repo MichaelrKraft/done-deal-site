@@ -22,7 +22,7 @@ export default function Section({ id, title, children }: SectionProps) {
             #
           </a>
         </h2>
-        <div className="space-y-4 text-gray-300 leading-relaxed [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:text-white [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-1 [&_a]:text-[#00BEFF] [&_a]:underline">
+        <div className="space-y-4 text-gray-300 leading-relaxed [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:text-[#2c2420] [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-1 [&_a]:text-[#00BEFF] [&_a]:underline">
           {children}
         </div>
       </AnimatedSection>

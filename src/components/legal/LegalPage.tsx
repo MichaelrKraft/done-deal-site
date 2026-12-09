@@ -28,7 +28,7 @@ export default function LegalPage({ title, updated, children }: LegalPageProps) 
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-2">{title}</h1>
           <p className="text-gray-500 text-sm mb-10">Last updated: {updated}</p>
-          <div className="space-y-8 text-gray-300 leading-relaxed [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-white [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_a]:text-[#00BEFF] [&_a]:underline">
+          <div className="space-y-8 text-gray-300 leading-relaxed [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-[#2c2420] [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_a]:text-[#00BEFF] [&_a]:underline">
             {children}
           </div>
         </article>
