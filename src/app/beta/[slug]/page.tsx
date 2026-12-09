@@ -21,13 +21,18 @@ import type { Metadata } from 'next';
 
 type Props = { params: Promise<{ slug: string }> };
 
+/**
+ * Loads an active brokerage config by slug; null when no row matches. Throws on a
+ * query failure so an outage shows the error page instead of a misleading 404.
+ */
 async function getBrokerageConfig(slug: string) {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from('beta_brokerages')
     .select('slug, name, short_name, badge_text, scarcity_label, free_deal_limit, waitlist_message')
     .eq('slug', slug)
     .eq('active', true)
-    .single();
+    .maybeSingle();
+  if (error) throw new Error(`beta_brokerages lookup failed (${error.code})`);
   return data;
 }
 
