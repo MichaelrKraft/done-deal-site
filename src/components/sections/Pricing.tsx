@@ -3,6 +3,17 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
+import {
+  ANNUAL_STANDARD,
+  ANNUAL_STANDARD_LIMIT,
+  ANNUAL_STANDARD_PER_DEAL,
+  ANNUAL_UNLIMITED,
+  HUMAN_TC,
+  PER_TRANSACTION,
+  TRIAL_DAYS,
+  formatUsd,
+  signupUrl,
+} from '@/lib/pricing';
 
 const sharedFeatures = [
   'AI Transaction Coordination',
@@ -16,7 +27,7 @@ const sharedFeatures = [
 
 const planIncludes = [
   'Live Onboarding',
-  '14-Day Free Trial',
+  `${TRIAL_DAYS}-Day Free Trial`,
   'Cancel Anytime',
   '24/7 Support',
 ];
@@ -38,7 +49,7 @@ export default function Pricing() {
               All of the Results.
             </h3>
             <p className="text-gray-400 mt-4 max-w-2xl mx-auto">
-              Human TCs charge $400+ per transaction. With Done Deal&apos;s annual plan, your cost drops to just $99/deal.
+              Human TCs charge {formatUsd(HUMAN_TC)}+ per transaction. With Done Deal&apos;s annual plan, your cost drops to just {formatUsd(ANNUAL_STANDARD_PER_DEAL)}/deal.
             </p>
           </div>
         </AnimatedSection>
@@ -54,7 +65,7 @@ export default function Pricing() {
               </p>
 
               <div className="mb-6">
-                <span className="text-4xl font-bold text-white">$197</span>
+                <span className="text-4xl font-bold text-white">{formatUsd(PER_TRANSACTION)}</span>
                 <span className="text-gray-400"> / transaction</span>
               </div>
 
@@ -78,7 +89,7 @@ export default function Pricing() {
               </ul>
 
               <Link
-                href="https://app.done-deal.info/signup"
+                href={signupUrl('pay-per-transaction')}
                 className="w-full block text-center px-6 py-3 rounded-full font-semibold text-sm border border-white/20 text-gray-300 hover:bg-white/5 transition-colors"
               >
                 Get Started
@@ -109,11 +120,11 @@ export default function Pricing() {
 
                   {/* Price */}
                   <div className="mb-2">
-                    <span className="text-5xl font-bold text-white">$997</span>
+                    <span className="text-5xl font-bold text-white">{formatUsd(ANNUAL_STANDARD)}</span>
                     <span className="text-gray-400"> / year</span>
                   </div>
                   <div className="mb-6">
-                    <span className="text-gray-400 text-sm">Up to 10 transactions</span>
+                    <span className="text-gray-400 text-sm">Up to {ANNUAL_STANDARD_LIMIT} transactions</span>
                   </div>
 
                   {/* Features */}
@@ -135,13 +146,13 @@ export default function Pricing() {
 
                   {/* CTA */}
                   <Link
-                    href="https://app.done-deal.info/signup"
+                    href={signupUrl('annual-standard')}
                     className="w-full cyan-button block text-center px-8 py-4 rounded-full font-semibold text-lg"
                   >
                     Start Your Free Trial
                   </Link>
                   <p className="text-gray-500 text-xs text-center mt-3">
-                    14-day free trial. No credit card required.
+                    {TRIAL_DAYS}-day free trial. No credit card required.
                   </p>
                 </div>
               </div>
@@ -169,7 +180,7 @@ export default function Pricing() {
                 </p>
 
                 <div className="mb-2">
-                  <span className="text-4xl font-bold text-white">$2,500</span>
+                  <span className="text-4xl font-bold text-white">{formatUsd(ANNUAL_UNLIMITED)}</span>
                   <span className="text-gray-400"> / year</span>
                 </div>
                 <div className="mb-6">
@@ -186,7 +197,7 @@ export default function Pricing() {
                 </ul>
 
                 <Link
-                  href="https://app.done-deal.info/signup"
+                  href={signupUrl('annual-unlimited')}
                   className="w-full block text-center px-6 py-3 rounded-full font-semibold text-sm border border-[#8b5cf6]/40 text-white hover:bg-[#8b5cf6]/10 transition-colors"
                 >
                   Get Started
