@@ -165,5 +165,58 @@ case "$last" in
 esac
 
 echo
+
+# ---------- /api/voice-demo ----------
+# Every request here is rejected before the Gemini TTS call (origin, rate limit and
+# body validation all run first), so none of them costs money.
+echo -e "${CYAN}/api/voice-demo${RESET}"
+
+code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/voice-demo" \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: https://evil.example.com' \
+  -H 'X-Forwarded-For: 10.99.98.1' \
+  -d '{}')
+check "wrong Origin → 403" "403" "$code"
+
+code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/voice-demo" \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: '"${ORIGIN}" \
+  -H 'X-Forwarded-For: 10.99.98.2' \
+  -d 'not json')
+check "malformed JSON → 400" "400" "$code"
+
+code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/voice-demo" \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: '"${ORIGIN}" \
+  -H 'X-Forwarded-For: 10.99.98.3' \
+  -d '{"text":42}')
+check "non-string text → 400" "400" "$code"
+
+big=$(printf 'x%.0s' {1..501})
+code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/voice-demo" \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: '"${ORIGIN}" \
+  -H 'X-Forwarded-For: 10.99.98.4' \
+  -d "{\"text\":\"${big}\"}")
+check "text > 500 chars → 400" "400" "$code"
+
+# Rate limit 10/hr/IP: send 11 empty bodies (each a 400) from one IP; the 11th → 429.
+codes=""
+for i in $(seq 1 11); do
+  c=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/voice-demo" \
+    -H 'Content-Type: application/json' \
+    -H 'Origin: '"${ORIGIN}" \
+    -H 'X-Forwarded-For: 10.99.98.5' \
+    -d '{}')
+  codes="${codes}${c} "
+done
+last=$(echo $codes | awk '{print $NF}')
+if [[ "$last" == "503" ]]; then
+  echo -e "  ${YELLOW}SKIP${RESET}  rate limit  (503 — GOOGLE_AI_API_KEY missing)"
+else
+  check "11th request → 429" "429" "$last" "(sequence: $codes)"
+fi
+
+echo
 echo -e "${CYAN}Result: ${GREEN}${PASS} passed${RESET}, ${RED}${FAIL} failed${RESET}"
 [[ $FAIL -eq 0 ]] && exit 0 || exit 1
