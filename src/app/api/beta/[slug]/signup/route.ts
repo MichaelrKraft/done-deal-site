@@ -8,7 +8,6 @@ import { escapeHtml } from '@/lib/escape-html';
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 
 async function sendWelcomeEmail(firstName: string, email: string, brokerageName: string, gotFreeDeal: boolean) {
-  const resend = new Resend(process.env.RESEND_API_KEY);
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://done-deal.co';
   const safeName = escapeHtml(firstName);
   const safeBrokerage = escapeHtml(brokerageName);
@@ -87,6 +86,9 @@ async function sendWelcomeEmail(firstName: string, email: string, brokerageName:
 </html>`;
 
   try {
+    // Constructed inside try: new Resend() throws when RESEND_API_KEY is unset, and this
+    // function is fire-and-forget, so a throw here would be an unhandled rejection.
+    const resend = new Resend(process.env.RESEND_API_KEY);
     // Resend resolves (does not throw) on API errors, so check the returned error.
     const { error } = await resend.emails.send({
       from: FROM_EMAIL,
