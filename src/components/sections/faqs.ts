@@ -48,6 +48,13 @@ export const faqs: Faq[] = [
   },
 ];
 
+/** Returns the answer to an FAQ question; throws if the question text changed, so /docs fails loudly instead of rendering blank. */
+export function getFaqAnswer(question: string): string {
+  const faq = faqs.find((f) => f.question === question);
+  if (!faq) throw new Error(`FAQ question not found: ${question}`);
+  return faq.answer;
+}
+
 /** Builds schema.org FAQPage JSON-LD for the given questions. */
 export function faqPageJsonLd(items: Faq[]) {
   return {

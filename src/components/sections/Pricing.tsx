@@ -10,27 +10,12 @@ import {
   ANNUAL_UNLIMITED,
   HUMAN_TC,
   PER_TRANSACTION,
+  PLAN_FEATURES as sharedFeatures,
+  PLAN_INCLUDES as planIncludes,
   TRIAL_DAYS,
   formatUsd,
   signupUrl,
 } from '@/lib/pricing';
-
-const sharedFeatures = [
-  'AI Transaction Coordination',
-  'Automated Deadline Tracking & Alerts',
-  'Email Drafting & Follow-Up Automation',
-  'Real-Time Compliance Monitoring',
-  'Multi-Transaction Dashboard',
-  'Vendor Scheduling & Calendar Sync',
-  'Document Management & Scanning',
-];
-
-const planIncludes = [
-  'Live Onboarding',
-  `${TRIAL_DAYS}-Day Free Trial`,
-  'Cancel Anytime',
-  '24/7 Support',
-];
 
 export default function Pricing() {
   return (

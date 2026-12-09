@@ -17,7 +17,7 @@ export default function ROICalculator() {
   const savingsPercent = annualHumanTC > 0 ? Math.round((savings / annualHumanTC) * 100) : 0;
 
   return (
-    <section className="py-20 bg-black">
+    <section id="roi-calculator" className="py-20 bg-black scroll-mt-20">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <AnimatedSection className="text-center mb-12">
           <span className="text-[#00BEFF] font-semibold uppercase tracking-wider">

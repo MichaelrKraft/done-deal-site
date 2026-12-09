@@ -11,7 +11,25 @@ export const TRIAL_DAYS = 14;
 /** Annual Standard cost per deal at its 10-deal limit, as the site advertises it ($997 / 10, rounded down to $99). */
 export const ANNUAL_STANDARD_PER_DEAL = Math.floor(ANNUAL_STANDARD / ANNUAL_STANDARD_LIMIT);
 
-export const SIGNUP_URL = 'https://app.done-deal.info/signup';
+/** Features every plan gets (plans differ only by transaction volume). */
+export const PLAN_FEATURES = [
+  'AI Transaction Coordination',
+  'Automated Deadline Tracking & Alerts',
+  'Email Drafting & Follow-Up Automation',
+  'Real-Time Compliance Monitoring',
+  'Multi-Transaction Dashboard',
+  'Vendor Scheduling & Calendar Sync',
+  'Document Management & Scanning',
+];
+
+export const PLAN_INCLUDES = [
+  'Live Onboarding',
+  `${TRIAL_DAYS}-Day Free Trial`,
+  'Cancel Anytime',
+  '24/7 Support',
+];
+
+export const SIGNUP_URL ='https://app.done-deal.info/signup';
 
 export type PlanId = 'pay-per-transaction' | 'annual-standard' | 'annual-unlimited';
 
