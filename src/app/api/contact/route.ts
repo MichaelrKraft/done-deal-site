@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { EMAIL_RE, pickString } from '@/lib/validate';
+import { escapeHtml } from '@/lib/escape-html';
 
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 const CONTACT_TO_EMAIL = process.env.CONTACT_TO_EMAIL ?? 'support@leadspot.ai';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Submission = {
   name: string;
@@ -17,17 +17,6 @@ type Submission = {
   company: string | null;
   message: string;
 };
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function pickString(v: unknown, max: number): string | null {
-  if (typeof v !== 'string') return null;
-  const trimmed = v.trim();
-  if (trimmed.length === 0 || trimmed.length > max) return null;
-  return trimmed;
-}
 
 function validateAndNormalize(
   body: Record<string, unknown>,
@@ -85,34 +74,47 @@ async function sendContactEmail(s: Submission) {
     </td></tr>
   </table>
 </body></html>`;
-    await resend.emails.send({
+    // Resend resolves (does not throw) on API errors, so check the returned error.
+    const { error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: [CONTACT_TO_EMAIL],
       replyTo: s.email,
       subject: `New Done Deal contact: ${s.name}`,
       html,
     });
+    if (error) console.error('[contact] Resend send failed:', error.name);
   } catch (err) {
-    console.error('[contact] Resend send failed:', err);
+    console.error('[contact] Resend send failed:', err instanceof Error ? err.name : 'unknown');
   }
 }
 
 async function sendTelegramNotification(text: string) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
   try {
-    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
+      signal: AbortSignal.timeout(5_000),
     });
+    if (!res.ok) console.error('[contact] Telegram notification non-OK:', res.status);
   } catch (err) {
-    console.error('[contact] Telegram notification failed:', err);
+    console.error('[contact] Telegram notification failed:', err instanceof Error ? err.name : 'unknown');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    let parsed: unknown;
+    try {
+      parsed = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    if (typeof parsed !== 'object' || parsed === null) {
+      return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+    }
+    const body = parsed as Record<string, unknown>;
 
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
       return NextResponse.json({ success: true }, { status: 200 });
@@ -141,7 +143,8 @@ export async function POST(request: Request) {
       });
 
     if (insertError) {
-      console.error('[contact] Supabase insert failed:', insertError);
+      // Log the code only: Postgres error details can echo the submitted email.
+      console.error('[contact] Supabase insert failed:', insertError.code);
       return NextResponse.json({ error: 'Failed to save submission' }, { status: 500 });
     }
 
@@ -157,7 +160,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {
-    console.error('[contact] Unexpected error:', err);
+    console.error('[contact] Unexpected error:', err instanceof Error ? err.name : 'unknown');
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

@@ -2,36 +2,22 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
-
-const PER_TRANSACTION_PRICE = 197;
-const ANNUAL_STANDARD_PRICE = 997;
-const ANNUAL_STANDARD_LIMIT = 10;
-const ANNUAL_UNLIMITED_PRICE = 2500;
-const HUMAN_TC_PER_DEAL = 400;
-
-function getBestPlan(deals: number): { name: string; annual: number } {
-  const paygo = deals * PER_TRANSACTION_PRICE;
-  const standard = deals <= ANNUAL_STANDARD_LIMIT ? ANNUAL_STANDARD_PRICE : Infinity;
-  const unlimited = ANNUAL_UNLIMITED_PRICE;
-
-  if (paygo <= standard && paygo <= unlimited) return { name: 'Pay-Per-Transaction', annual: paygo };
-  if (standard <= unlimited) return { name: 'Annual Standard', annual: standard };
-  return { name: 'Annual Unlimited', annual: unlimited };
-}
+import { HUMAN_TC, TRIAL_DAYS, getBestPlan, signupUrl } from '@/lib/pricing';
 
 export default function ROICalculator() {
   const [deals, setDeals] = useState(10);
 
   const best = getBestPlan(deals);
   const annualDoneDeal = best.annual;
-  const annualHumanTC = deals * HUMAN_TC_PER_DEAL;
+  const annualHumanTC = deals * HUMAN_TC;
   const costPerDeal = deals > 0 ? Math.round(annualDoneDeal / deals) : 0;
   const savings = annualHumanTC - annualDoneDeal;
   const savingsPercent = annualHumanTC > 0 ? Math.round((savings / annualHumanTC) * 100) : 0;
 
   return (
-    <section className="py-20 bg-black">
+    <section id="roi-calculator" className="py-20 bg-black scroll-mt-20">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <AnimatedSection className="text-center mb-12">
           <span className="text-[#00BEFF] font-semibold uppercase tracking-wider">
@@ -90,7 +76,7 @@ export default function ROICalculator() {
               {/* Human TC Cost Per Deal */}
               <div className="bg-white/5 rounded-xl p-6 border border-white/10 text-center">
                 <p className="text-gray-400 text-sm mb-2">Human TC Cost Per Transaction</p>
-                <p className="text-4xl font-bold text-red-400">${HUMAN_TC_PER_DEAL}</p>
+                <p className="text-4xl font-bold text-red-400">${HUMAN_TC}</p>
                 <p className="text-gray-500 text-xs mt-1">industry average</p>
               </div>
 
@@ -129,6 +115,17 @@ export default function ROICalculator() {
                 <p className="text-gray-500 text-xs">Human TC Annual</p>
                 <p className="text-red-400 font-bold">${annualHumanTC.toLocaleString()}/yr</p>
               </div>
+            </div>
+
+            {/* Upgrade CTA for the recommended plan */}
+            <div className="text-center mt-8">
+              <Link
+                href={signupUrl(best.id)}
+                className="cyan-button inline-block px-8 py-4 rounded-full font-semibold"
+              >
+                Start your {TRIAL_DAYS}-day free trial on {best.name}
+              </Link>
+              <p className="text-gray-500 text-xs mt-3">No credit card required.</p>
             </div>
           </div>
         </AnimatedSection>

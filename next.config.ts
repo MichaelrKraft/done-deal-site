@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: '/pricing',
+        destination: '/#pricing',
+        permanent: false,
+      },
+      {
         source: '/exprealty',
         destination: '/beta/exprealty',
         permanent: true,

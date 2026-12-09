@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import Hero from '@/components/sections/Hero';
@@ -13,10 +14,21 @@ import Comparison from '@/components/sections/Comparison';
 import FeatureCards from '@/components/sections/FeatureCards';
 import VoiceDemo from '@/components/sections/VoiceDemo';
 import FinalCTA from '@/components/sections/FinalCTA';
+import FAQ from '@/components/sections/FAQ';
+import { faqs, faqPageJsonLd, jsonLdString } from '@/components/sections/faqs';
+
+// Canonical is set per page, not in the root layout, so other routes do not inherit "/".
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
 
 export default function Home() {
   return (
     <div className="theme-light min-h-screen">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(faqPageJsonLd(faqs)) }}
+      />
       <Navbar />
       <main>
         <Hero />
@@ -30,6 +42,7 @@ export default function Home() {
         <ROICalculator />
         <Pricing />
         <Comparison />
+        <FAQ />
         <FeatureCards />
         <FinalCTA />
       </main>

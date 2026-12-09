@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useInView } from 'framer-motion';
 import AnimatedSection from '@/components/AnimatedSection';
+import { ANNUAL_STANDARD_PER_DEAL } from '@/lib/pricing';
 
 interface CounterProps {
   end: number;
@@ -52,7 +53,7 @@ function Counter({ end, suffix = '', prefix = '', duration = 2 }: CounterProps) 
 
 const stats = [
   { value: 21, suffix: '+', label: 'Hours Saved Per Transaction' },
-  { value: 50, prefix: '$', suffix: '', label: 'Average Cost Per Deal' },
+  { value: ANNUAL_STANDARD_PER_DEAL, prefix: '$', suffix: '', label: 'Average Cost Per Deal' },
   { value: 99, suffix: '.9%', label: 'Uptime' },
 ];
 

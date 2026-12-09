@@ -678,3 +678,9 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+---
+
+## Review: NightAgent overnight run, 2026-12-09 (branch `nightagent/2026-12-09`)
+
+Full detail in `NIGHTAGENT_REPORT.md` (untracked, in the worktree). Docs Sprint A is done: `/docs` ships with 8 sourced sections and 5 "Coming soon" placeholders; its pricing reads `src/lib/pricing.ts` ($197 / $997 for 10 / $2,500), not the stale $59/$797 above. Also shipped: shared pricing source, nav/footer link fixes, FAQ on home, DRAFT `/privacy` and `/terms`, SEO basics, hardened `/api/voice-demo` and both signup routes, lint fixed, Vitest (101 tests). Not run: `npm run build`. Not applied: `src/app/beta/rls_migration.sql`. Open for Mike: RLS check on live Supabase, billing location and `?plan=`, legal review, support email mismatch on `/contact`, `getClientIp` X-Forwarded-For trust (test on Render).
