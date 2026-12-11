@@ -3,7 +3,7 @@
 import AnimatedSection from '@/components/AnimatedSection';
 import { motion } from 'framer-motion';
 
-const CHECKLIST_ITEMS = [
+export const CHECKLIST_ITEMS = [
   'Review full contract for accuracy & completeness',
   'Send congratulations email to client',
   'Create contact info sheet for all parties',

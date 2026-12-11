@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import AnimatedSection from '@/components/AnimatedSection';
 
-const sharedFeatures = [
+export const sharedFeatures = [
   'AI Transaction Coordination',
   'Automated Deadline Tracking & Alerts',
   'Email Drafting & Follow-Up Automation',
@@ -14,7 +14,7 @@ const sharedFeatures = [
   'Document Management & Scanning',
 ];
 
-const planIncludes = [
+export const planIncludes = [
   'Live Onboarding',
   '14-Day Free Trial',
   'Cancel Anytime',

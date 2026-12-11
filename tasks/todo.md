@@ -678,3 +678,26 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+### Review (NightAgent, 2026-12-11)
+
+Shipped `/docs` (route + layout + Toc/Section/Callout + 13 section components) and a "Docs" navbar link; navbar Pricing now points to `/#pricing`. Each real section has a source comment naming the `src/components/sections/*.tsx` files its copy came from.
+
+| # | Section | Status |
+|---|---|---|
+| 1 | Overview | Real (Hero, FAQ, Benefits, TCNotepad) |
+| 2 | Getting Started | Real (FAQ, Pricing, HowItWorks) |
+| 3 | Your Daily Workflow | Real (HowItWorks, FAQ, Benefits, FeatureCards). No Reme claims: no public copy says Reme is in-product |
+| 4 | Transactions | Real (FAQ, TCNotepad checklist imported, FeatureCards) |
+| 5 | Deadlines & Calendar | Real (FAQ, TCNotepad, Pricing, FeatureCards) |
+| 6 | Documents & Forms | Real intro + document checklist; **placeholder** for CREC form library |
+| 7 | Vendors | **Placeholder** (one sourced FeatureCards line above it) |
+| 8 | Parties & Communication | **Placeholder** (three sourced TCNotepad items above it) |
+| 9 | Compliance | **Placeholder** (one sourced FeatureCards line above it) |
+| 10 | Integrations | Real (FAQ: DocuSign, Google Calendar, email); **placeholder** for CTM |
+| 11 | Security & Privacy | Real (FAQ, Comparison) |
+| 12 | Pricing | Real: mirrors homepage Pricing.tsx ($197/transaction, $997/yr up to 10, $2,500/yr unlimited). Feature lists imported; prices copied (drift risk). The spec's "F&C base + $59/mo add-on" is NOT what the site shows, so it was not used |
+| 13 | Support & FAQ | Real (contact form, support@leadspot.ai, "24/7 Support", all FAQ.tsx Q&As) + FAQPage JSON-LD |
+
+Data constants exported (no output change): `faqs` (FAQ.tsx), `CHECKLIST_ITEMS` (TCNotepad.tsx), `sharedFeatures` + `planIncludes` (Pricing.tsx).
+Not done here: `npm run build` (blocked by hook, by design), push/deploy, prod smoke test. Footer still links `#pricing` (only works on the homepage).

@@ -14,18 +14,15 @@ export default function YourCastleHero() {
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining))
-      .catch(() => setRemaining(null));
-
-    // Poll every 30 seconds
-    const interval = setInterval(() => {
+    const fetchCount = () =>
       fetch('/api/yourcastle/count')
-        .then((r) => r.json())
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`count HTTP ${r.status}`))))
         .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
-    }, 30000);
+        .catch((err) => console.error('[YourCastleHero] count fetch failed:', err));
+
+    fetchCount();
+    // Poll every 30 seconds
+    const interval = setInterval(fetchCount, 30000);
 
     return () => clearInterval(interval);
   }, []);
