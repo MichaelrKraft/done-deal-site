@@ -22,9 +22,9 @@ export default function BetaHero({ config }: { config: BrokerageConfig }) {
   useEffect(() => {
     const fetchCount = () =>
       fetch(`/api/beta/${config.slug}/count`)
-        .then((r) => r.json())
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`count HTTP ${r.status}`))))
         .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
+        .catch((err) => console.error('[BetaHero] count fetch failed:', err));
 
     fetchCount();
     const interval = setInterval(fetchCount, 30000);
