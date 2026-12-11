@@ -85,13 +85,15 @@ async function sendContactEmail(s: Submission) {
     </td></tr>
   </table>
 </body></html>`;
-    await resend.emails.send({
+    // Resend returns API failures as { error } instead of throwing.
+    const { error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: [CONTACT_TO_EMAIL],
       replyTo: s.email,
       subject: `New Done Deal contact: ${s.name}`,
       html,
     });
+    if (error) console.error('[contact] Resend send failed:', error.name, error.message);
   } catch (err) {
     console.error('[contact] Resend send failed:', err);
   }
@@ -100,19 +102,29 @@ async function sendContactEmail(s: Submission) {
 async function sendTelegramNotification(text: string) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
   try {
-    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
     });
+    if (!res.ok) console.error('[contact] Telegram notification failed: HTTP', res.status);
   } catch (err) {
-    console.error('[contact] Telegram notification failed:', err);
+    // Message only: the fetch error can include the request URL, which carries the bot token.
+    console.error('[contact] Telegram notification failed:', err instanceof Error ? err.message : 'unknown');
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    let body: Record<string, unknown>;
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+    }
 
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
       return NextResponse.json({ success: true }, { status: 200 });

@@ -39,13 +39,19 @@ export default function ContactPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to send message');
+        // Surface the API's specific message (validation, rate limit) when it sent one.
+        const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        setError(
+          typeof body?.error === 'string' ? body.error : 'Something went wrong. Please try again.',
+        );
+        return;
       }
 
       setIsSubmitted(true);
       reset();
     } catch (err) {
-      setError('Something went wrong. Please try again.');
+      console.error('[contact] submit failed:', err instanceof Error ? err.message : err);
+      setError('Could not reach the server. Check your connection and try again.');
     } finally {
       setIsSubmitting(false);
     }
