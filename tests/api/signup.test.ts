@@ -154,19 +154,40 @@ describe.each(routes)('POST /api/$name', ({ name, table, limit, before, load }) 
     expect(text).not.toContain('<b>Ada</b>');
   });
 
-  it('rate-limits the 31st request in an hour from one IP', async () => {
+  it('does not spend the rate-limit budget on invalid input (venue Wi-Fi fix)', async () => {
     const post = await load();
-    const statuses: number[] = [];
-    // Bad JSON still counts toward the limit and never touches the DB.
-    for (let i = 0; i < 31; i++) statuses.push((await post(postJson(URL, '{bad'))).status);
-    expect(statuses.filter((s) => s === 400).length).toBe(30);
-    expect(statuses[30]).toBe(429);
+    for (let i = 0; i < 200; i++) {
+      const body = i % 2 ? '{bad' : { ...validSignup, email: 'nope' };
+      expect((await post(postJson(URL, body))).status).toBe(400);
+    }
+    // Old code: every 400 counted, so this valid attempt got 429.
+    expect((await post(postJson(URL, validSignup))).status).not.toBe(429);
+  });
+
+  it('rate-limits the 151st valid attempt in an hour from one IP', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => okResponse()));
+    const post = await load();
+    for (let i = 0; i < 150; i++) {
+      expect((await post(postJson(URL, validSignup))).status).not.toBe(429);
+    }
+    expect((await post(postJson(URL, validSignup))).status).toBe(429);
   });
 });
 
 describe('POST /api/beta/[slug]/signup only', () => {
   const URL = 'http://localhost/api/beta/acme/signup';
   const load = routes[0].load;
+
+  it('gives each brokerage slug its own rate-limit budget for the same IP', async () => {
+    vi.resetModules();
+    const { POST } = await import('@/app/api/beta/[slug]/signup/route');
+    const post = (slug: string) =>
+      POST(postJson(`http://localhost/api/beta/${slug}/signup`, validSignup), { params: Promise.resolve({ slug }) });
+    for (let i = 0; i < 150; i++) expect((await post('acme')).status).not.toBe(429);
+    expect((await post('acme')).status).toBe(429);
+    // Same IP, different brokerage: old code shared one 'beta-signup' bucket and returned 429.
+    expect((await post('zenith')).status).not.toBe(429);
+  });
 
   it('returns 404 for an unknown or inactive brokerage', async () => {
     db.queue.push({ data: null, error: null });

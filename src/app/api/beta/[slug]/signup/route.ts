@@ -107,10 +107,6 @@ export async function POST(request: Request, { params }: Params) {
   try {
     const { slug } = await params;
 
-    // Generous per-IP cap: event attendees can share one venue Wi-Fi IP.
-    const rl = checkRateLimit('beta-signup', getClientIp(request), 30, 60 * 60 * 1000);
-    if (!rl.allowed) return rateLimitResponse(rl);
-
     let body: unknown;
     try {
       body = await request.json();
@@ -120,6 +116,11 @@ export async function POST(request: Request, { params }: Params) {
     const input = validateSignup(body);
     if (!input.ok) return NextResponse.json({ error: input.error }, { status: 400 });
     const { firstName, lastName, email, phone } = input.data;
+
+    // Counted only after validation so typos and bad JSON don't spend the budget. Generous per-IP cap:
+    // event attendees share one venue Wi-Fi IP.
+    const rl = checkRateLimit(`beta-signup:${slug}`, getClientIp(request), 150, 60 * 60 * 1000);
+    if (!rl.allowed) return rateLimitResponse(rl);
 
     // Verify brokerage exists and is active
     const { data: brokerage, error: brokerageError } = await supabaseAdmin
