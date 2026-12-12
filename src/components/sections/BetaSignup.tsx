@@ -3,12 +3,19 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { fetchRemaining, postJson } from '@/lib/api-client';
 
 type FormData = {
   firstName: string;
   lastName: string;
   email: string;
   phone: string;
+};
+
+type SignupResult = {
+  gotFreeDeal: boolean;
+  spotNumber: number;
+  remaining: number;
 };
 
 type BrokerageConfig = {
@@ -27,11 +34,7 @@ export default function BetaSignup({ config }: { config: BrokerageConfig }) {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>();
 
   useEffect(() => {
-    const fetchCount = () =>
-      fetch(`/api/beta/${config.slug}/count`)
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
+    const fetchCount = () => fetchRemaining(`/api/beta/${config.slug}/count`).then(setRemaining);
 
     fetchCount();
     const interval = setInterval(fetchCount, 15000);
@@ -40,19 +43,13 @@ export default function BetaSignup({ config }: { config: BrokerageConfig }) {
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
-    const res = await fetch(`/api/beta/${config.slug}/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-
-    const result = await res.json();
-
+    const res = await postJson<SignupResult>(`/api/beta/${config.slug}/signup`, data);
     if (!res.ok) {
-      setServerError(result.error || 'Something went wrong. Please try again.');
+      setServerError(res.error);
       return;
     }
 
+    const result = res.data;
     setGotFreeDeal(result.gotFreeDeal);
     setSpotNumber(result.spotNumber);
     setSubmitted(true);

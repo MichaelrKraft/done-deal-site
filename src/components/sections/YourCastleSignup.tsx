@@ -3,12 +3,19 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
+import { fetchRemaining, postJson } from '@/lib/api-client';
 
 type FormData = {
   firstName: string;
   lastName: string;
   email: string;
   phone: string;
+};
+
+type SignupResult = {
+  gotFreeDeal: boolean;
+  spotNumber: number;
+  remaining: number;
 };
 
 export default function YourCastleSignup() {
@@ -21,34 +28,22 @@ export default function YourCastleSignup() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>();
 
   useEffect(() => {
-    fetch('/api/yourcastle/count')
-      .then((r) => r.json())
-      .then((d) => setRemaining(d.remaining));
+    const fetchCount = () => fetchRemaining('/api/yourcastle/count').then(setRemaining);
 
-    const interval = setInterval(() => {
-      fetch('/api/yourcastle/count')
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining));
-    }, 15000);
-
+    fetchCount();
+    const interval = setInterval(fetchCount, 15000);
     return () => clearInterval(interval);
   }, []);
 
   const onSubmit = async (data: FormData) => {
     setServerError('');
-    const res = await fetch('/api/yourcastle/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-
-    const result = await res.json();
-
+    const res = await postJson<SignupResult>('/api/yourcastle/signup', data);
     if (!res.ok) {
-      setServerError(result.error || 'Something went wrong. Please try again.');
+      setServerError(res.error);
       return;
     }
 
+    const result = res.data;
     setGotFreeDeal(result.gotFreeDeal);
     setSpotNumber(result.spotNumber);
     setSubmitted(true);
