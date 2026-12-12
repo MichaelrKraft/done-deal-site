@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import DotGrid from '@/components/DotGrid';
+import { fetchRemaining } from '@/lib/api-client';
 
 const fadeUp = (delay: number) => ({
   initial: { opacity: 0, y: 30 },
@@ -20,11 +21,7 @@ export default function BetaHero({ config }: { config: BrokerageConfig }) {
   const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
-    const fetchCount = () =>
-      fetch(`/api/beta/${config.slug}/count`)
-        .then((r) => r.json())
-        .then((d) => setRemaining(d.remaining))
-        .catch(() => {});
+    const fetchCount = () => fetchRemaining(`/api/beta/${config.slug}/count`).then(setRemaining);
 
     fetchCount();
     const interval = setInterval(fetchCount, 30000);

@@ -6,7 +6,9 @@ import Image from 'next/image';
 
 const navLinks = [
   { href: '/', label: 'Home' },
-  { href: '#pricing', label: 'Pricing' },
+  // Absolute so it reaches the home pricing section from /docs and /contact too.
+  { href: '/#pricing', label: 'Pricing' },
+  { href: '/docs', label: 'Docs' },
 ];
 
 export default function Navbar() {

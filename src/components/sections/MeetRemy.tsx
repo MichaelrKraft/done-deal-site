@@ -4,9 +4,9 @@ import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import AnimatedSection from '@/components/AnimatedSection';
+import { remyErrorMessage, trimHistory, type RemyMessage as Message } from '@/lib/remy';
 
 type ConvState = 'idle' | 'loading' | 'speaking' | 'listening' | 'processing';
-interface Message { role: 'user' | 'assistant'; content: string; }
 
 const GREETING =
   "Hi, I'm Remy — Done Deal's AI transaction coordinator. How can I help you navigate the site?";
@@ -34,6 +34,7 @@ export default function MeetRemy() {
   const [convState, setConvState]       = useState<ConvState>('idle');
   const [remyText,  setRemyText]        = useState('');
   const [userTranscript, setUserTranscript] = useState('');
+  const [errorText, setErrorText]       = useState('');
 
   const activeRef      = useRef(false);
   const historyRef     = useRef<Message[]>([]);
@@ -57,9 +58,14 @@ export default function MeetRemy() {
     const audio = new Audio(url);
     audioRef.current = audio;
     setConvState('speaking');
-    audio.play().catch(() => {});
-    audio.onended = () => { URL.revokeObjectURL(url); onEnd(); };
-    audio.onerror = () => { URL.revokeObjectURL(url); onEnd(); };
+    // finish once: a decode error fires both onerror and the play() rejection
+    let done = false;
+    const finish = () => { if (done) return; done = true; URL.revokeObjectURL(url); onEnd(); };
+    audio.onended = finish;
+    audio.onerror = finish;
+    // Autoplay blocked (no onended will ever fire): move on so the reply text still shows and
+    // the conversation continues instead of hanging in "speaking".
+    audio.play().catch(finish);
   }
 
   function startListening() {
@@ -109,10 +115,13 @@ export default function MeetRemy() {
       const res = await fetch('/api/remy-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userText, history: historyRef.current }),
+        // the server rejects history over 20 entries / 4000 chars; send the newest that fit
+        body: JSON.stringify({ userText, history: trimHistory(historyRef.current) }),
       });
 
-      if (!res.ok || !activeRef.current) { stopAll(); return; }
+      if (!activeRef.current) return;
+      if (!res.ok) { stopAll(); setErrorText(remyErrorMessage(res.status)); return; }
+      setErrorText('');
 
       const replyText = decodeURIComponent(res.headers.get('X-Remy-Text') ?? '');
       setRemyText(replyText);
@@ -126,7 +135,9 @@ export default function MeetRemy() {
       const blob = await res.blob();
       playWav(blob, () => { if (activeRef.current) startListening(); });
     } catch {
-      if (activeRef.current) startListening();
+      if (!activeRef.current) return;
+      setErrorText(remyErrorMessage(0));
+      startListening();
     }
   }
 
@@ -135,6 +146,7 @@ export default function MeetRemy() {
 
     activeRef.current = true;
     historyRef.current = [];
+    setErrorText('');
     setConvState('loading');
     setRemyText(GREETING);
 
@@ -145,13 +157,15 @@ export default function MeetRemy() {
         body: JSON.stringify({ text: GREETING }),
       });
 
-      if (!res.ok || !activeRef.current) { setConvState('idle'); return; }
+      if (!activeRef.current) return;
+      if (!res.ok) { stopAll(); setErrorText(remyErrorMessage(res.status)); return; }
 
       historyRef.current = [{ role: 'assistant', content: GREETING }];
       const blob = await res.blob();
       playWav(blob, () => { if (activeRef.current) startListening(); });
     } catch {
-      setConvState('idle');
+      stopAll();
+      setErrorText(remyErrorMessage(0));
     }
   }
 
@@ -302,6 +316,9 @@ export default function MeetRemy() {
 
               {/* Status label */}
               <p className="text-sm text-gray-400 text-center">{STATUS[convState]}</p>
+              {errorText && (
+                <p role="alert" className="text-sm text-red-400 text-center max-w-xs">{errorText}</p>
+              )}
             </div>
           </div>
 

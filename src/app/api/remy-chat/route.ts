@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { isOriginAllowed } from '@/lib/origin';
+import {
+  MAX_HISTORY_CHARS,
+  MAX_HISTORY_ENTRIES,
+  MAX_USER_TEXT,
+  type RemyMessage as Message,
+} from '@/lib/remy';
 
 const SYSTEM_PROMPT = `You are Remy, the AI Transaction Coordinator for Done Deal AI. Done Deal is a real estate SaaS that automates transaction coordination — handling paperwork, tracking deadlines, drafting emails, and managing documents so agents can close deals faster.
 
@@ -25,27 +32,12 @@ const GEMINI_CHAT_URL =
 const GEMINI_TTS_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
 
-const MAX_USER_TEXT = 500;
-const MAX_HISTORY_ENTRIES = 20;
-const MAX_HISTORY_CHARS = 4000;
 const GEMINI_TIMEOUT_MS = 20_000;
 const TTS_CACHE_MAX = 100;
-
-const ALLOWED_EXACT_ORIGINS = new Set([
-  'https://done-deal.co',
-  'https://www.done-deal.co',
-  'http://localhost:3000',
-  'http://localhost:3001',
-]);
 
 const ttsCache = new Map<string, Buffer>();
 let globalDailyCalls = 0;
 let globalDailyResetAt = nextUtcMidnight();
-
-interface Message {
-  role: 'user' | 'assistant';
-  content: string;
-}
 
 function nextUtcMidnight(): number {
   const now = new Date();
@@ -62,17 +54,6 @@ function maybeResetGlobalDaily() {
 function getDailyLimit(): number {
   const parsed = Number(process.env.REMY_DAILY_LIMIT);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 1000;
-}
-
-function isOriginAllowed(origin: string | null): boolean {
-  if (!origin) return true;
-  if (ALLOWED_EXACT_ORIGINS.has(origin)) return true;
-  try {
-    const host = new URL(origin).hostname;
-    return host.endsWith('.vercel.app') || host.endsWith('.onrender.com');
-  } catch {
-    return false;
-  }
 }
 
 function hashText(text: string): string {

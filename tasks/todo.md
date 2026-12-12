@@ -678,3 +678,15 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+### Review (Sprint A, NightAgent 2026-12-12)
+
+Shipped `/docs` (`src/app/docs/{page,layout}.tsx`, `src/components/docs/{Toc,Section,Callout,faq}.tsx|ts`, `src/components/docs/sections/*`) and a "Docs" link in the Navbar after Pricing (there is no Contact link in the Navbar; Contact lives in the Footer).
+
+- **Real content (verbatim, source comment at top of each file):** Overview (Hero, Benefits, FAQ), Getting Started (FAQ, Hero CTAs), Your Daily Workflow (HowItWorks, FAQ, TCNotepad), Transactions (FAQ), Deadlines & Calendar (FAQ, TCNotepad), Security & Privacy (FAQ), Support & FAQ (links to /contact and in-page answers only).
+- **Placeholder callouts:** Documents & Forms, Vendors, Parties & Communication, Compliance, Integrations (Sprint B), and **Pricing** (no dollar amounts or plan terms; links to `/#pricing`).
+- FAQPage JSON-LD built from `src/components/docs/faq.ts`, a verbatim subset of `FAQ.tsx` (free-trial and human-TC-cost entries left out as billing claims).
+- Navbar "Pricing" changed from `#pricing` to `/#pricing` so it works from /docs and /contact.
+- Deviations: Placeholder tag is the text "Coming soon" (no emoji); smooth scroll uses the existing `html { scroll-behavior: smooth }`.
+- Open question for Mike: placeholders say `support@leadspot.ai` (per this spec and commit 63b16bf) but `/contact` shows `support@done-deal.ai`. Pick one.
+- Not done here (needs Mike or deploy): `npm run build`, push, Render deploy, prod smoke test.

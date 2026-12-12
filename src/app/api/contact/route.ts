@@ -1,65 +1,15 @@
 import { NextResponse } from 'next/server';
-import { Resend } from 'resend';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { escapeHtml, readJsonObject, validateContact, type ContactSubmission } from '@/lib/validation';
+import { sendEmail, sendTelegram } from '@/lib/notify';
+import { logDbError } from '@/lib/db-error';
 
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 const CONTACT_TO_EMAIL = process.env.CONTACT_TO_EMAIL ?? 'support@leadspot.ai';
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-type Submission = {
-  name: string;
-  email: string;
-  phone: string | null;
-  company: string | null;
-  message: string;
-};
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function pickString(v: unknown, max: number): string | null {
-  if (typeof v !== 'string') return null;
-  const trimmed = v.trim();
-  if (trimmed.length === 0 || trimmed.length > max) return null;
-  return trimmed;
-}
-
-function validateAndNormalize(
-  body: Record<string, unknown>,
-): { ok: true; data: Submission } | { ok: false; error: string } {
-  const name = pickString(body.name, 100);
-  if (!name) return { ok: false, error: 'Name is required (max 100 characters)' };
-
-  const emailRaw = pickString(body.email, 200);
-  if (!emailRaw) return { ok: false, error: 'Email is required (max 200 characters)' };
-  const email = emailRaw.toLowerCase();
-  if (!EMAIL_RE.test(email)) return { ok: false, error: 'Invalid email format' };
-
-  const message = pickString(body.message, 5000);
-  if (!message) return { ok: false, error: 'Message is required (max 5000 characters)' };
-
-  const phone = typeof body.phone === 'string' && body.phone.trim().length > 0
-    ? pickString(body.phone, 30) ?? null
-    : null;
-  if (body.phone && phone === null) return { ok: false, error: 'Phone exceeds 30 characters' };
-
-  const company = typeof body.company === 'string' && body.company.trim().length > 0
-    ? pickString(body.company, 200) ?? null
-    : null;
-  if (body.company && company === null) return { ok: false, error: 'Company exceeds 200 characters' };
-
-  return { ok: true, data: { name, email, phone, company, message } };
-}
-
-async function sendContactEmail(s: Submission) {
-  try {
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const html = `
+async function sendContactEmail(s: ContactSubmission) {
+  const html = `
 <!DOCTYPE html>
 <html><body style="margin:0;padding:0;background:#f5f0ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f0ea;padding:40px 20px;">
@@ -85,34 +35,19 @@ async function sendContactEmail(s: Submission) {
     </td></tr>
   </table>
 </body></html>`;
-    await resend.emails.send({
-      from: FROM_EMAIL,
-      to: [CONTACT_TO_EMAIL],
-      replyTo: s.email,
-      subject: `New Done Deal contact: ${s.name}`,
-      html,
-    });
-  } catch (err) {
-    console.error('[contact] Resend send failed:', err);
-  }
-}
-
-async function sendTelegramNotification(text: string) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
-    });
-  } catch (err) {
-    console.error('[contact] Telegram notification failed:', err);
-  }
+  await sendEmail('contact', {
+    from: FROM_EMAIL,
+    to: [CONTACT_TO_EMAIL],
+    replyTo: s.email,
+    subject: `New Done Deal contact: ${s.name}`,
+    html,
+  });
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = await readJsonObject(request);
+    if (!body) return NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 });
 
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
       return NextResponse.json({ success: true }, { status: 200 });
@@ -122,7 +57,7 @@ export async function POST(request: Request) {
     const rl = checkRateLimit('contact', ip, 5, 60 * 60 * 1000);
     if (!rl.allowed) return rateLimitResponse(rl);
 
-    const result = validateAndNormalize(body);
+    const result = validateContact(body);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
 
     const submission = result.data;
@@ -141,12 +76,16 @@ export async function POST(request: Request) {
       });
 
     if (insertError) {
-      console.error('[contact] Supabase insert failed:', insertError);
-      return NextResponse.json({ error: 'Failed to save submission' }, { status: 500 });
+      logDbError('contact', 'Supabase insert', insertError);
+      return NextResponse.json(
+        { error: 'Failed to save submission. Please try again in a minute.' },
+        { status: 500 },
+      );
     }
 
     void sendContactEmail(submission);
-    void sendTelegramNotification(
+    void sendTelegram(
+      'contact',
       `📨 <b>New Done Deal contact</b>\n\n` +
       `👤 ${escapeHtml(submission.name)}\n` +
       `📧 ${escapeHtml(submission.email)}\n` +
@@ -157,7 +96,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {
-    console.error('[contact] Unexpected error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    console.error('[contact] Unexpected error:', err instanceof Error ? err.message : 'unknown');
+    return NextResponse.json(
+      { error: 'Internal server error. Please try again in a minute.' },
+      { status: 500 },
+    );
   }
 }

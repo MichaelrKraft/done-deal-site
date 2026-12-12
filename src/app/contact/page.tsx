@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import { postJson } from '@/lib/api-client';
 
 interface FormData {
   name: string;
@@ -29,26 +30,14 @@ export default function ContactPage() {
     setIsSubmitting(true);
     setError(null);
 
-    try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to send message');
-      }
-
-      setIsSubmitted(true);
-      reset();
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
-    } finally {
-      setIsSubmitting(false);
+    const res = await postJson<{ success: boolean }>('/api/contact', data);
+    setIsSubmitting(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
     }
+    setIsSubmitted(true);
+    reset();
   };
 
   return (
