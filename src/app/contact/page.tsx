@@ -29,6 +29,8 @@ export default function ContactPage() {
     setIsSubmitting(true);
     setError(null);
 
+    // The API returns a specific reason (validation, rate limit); show it instead of a generic message.
+    let failure = 'Something went wrong. Please try again.';
     try {
       const response = await fetch('/api/contact', {
         method: 'POST',
@@ -39,13 +41,15 @@ export default function ContactPage() {
       });
 
       if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        if (body?.error) failure = body.error;
         throw new Error('Failed to send message');
       }
 
       setIsSubmitted(true);
       reset();
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
+    } catch {
+      setError(failure);
     } finally {
       setIsSubmitting(false);
     }
