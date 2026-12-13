@@ -685,8 +685,14 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 
 Scope decided alone: the generic plan found 0 TODO/FIXME and 0 stubs in `src/`, and billing work is off-limits, so tonight = the queued `/docs` sprint (Sprint A + placeholder sections), an API error-handling/validation pass, and tests. Reme knowledge layer is NOT started (needs a prod Supabase migration = owner decision).
 
-- [ ] Docs: `src/lib/docs-sections.ts` (IA list), `src/lib/faqs.ts` (shared FAQ data), `src/components/docs/{Section,Callout,Toc}.tsx`, section components, `src/app/docs/{layout,page}.tsx`, Navbar "Docs" link, `/#pricing` fix
-- [ ] Bugs: shared `src/lib/validation.ts` + `src/lib/telegram.ts`; harden beta/yourcastle signup (HTML injection, type validation, Telegram failure after insert, rate limit), voice-demo (try/catch, cap, rate limit, timeout), contact (400 on bad JSON, shared helpers), DotGrid lint error
-- [ ] Tests: `node --test` (Node 24 strips TS) for rate-limit, validation, docs IA; add `npm test`
-- [ ] Gates: `npx tsc --noEmit`, `npm run lint`, `npm test` (never `next build`)
-- [ ] Write `NIGHTAGENT_REPORT.md`
+- [x] Docs: `src/lib/docs-sections.ts` (IA list), `src/lib/faqs.ts` (shared FAQ data), `src/components/docs/{Section,Callout,Toc}.tsx`, section components, `src/app/docs/{layout,page}.tsx`, Navbar "Docs" link, `/#pricing` fix
+- [x] Bugs: shared `src/lib/validation.ts` + `src/lib/telegram.ts`; harden beta/yourcastle signup (HTML injection, type validation, Telegram failure after insert, rate limit), voice-demo (try/catch, cap, rate limit, timeout), contact (400 on bad JSON, shared helpers), DotGrid lint error
+- [x] Tests: `node --test` (Node 24 strips TS) for rate-limit, validation, telegram, routes, docs IA; `npm test`
+- [x] Gates: `npx tsc --noEmit` (0 errors), `npm run lint` (0 errors, 1 old warning), `npm test` (22/22); never `next build`
+- [x] Write `NIGHTAGENT_REPORT.md`
+
+### Review (2026-12-13)
+
+- `/docs` shipped: 13 sections. Real copy (sourced from FAQ/HowItWorks/Benefits/Pricing/FeatureCards/TCNotepad): Overview, Getting Started, Daily Workflow, Transactions, Deadlines, Security, Support & FAQ. Partly real + placeholder callout: Documents (form library), Integrations (CTM). Placeholder with one sourced line: Vendors, Parties, Compliance. Pricing lists included features and links to `/#pricing`; no dollar amounts (owner must lock prices first).
+- Verified in Chrome via Playwright against `next dev`: 200, all 13 anchors, scroll-spy, TOC click + deep link (`/docs#security`), sticky sidebar, mobile `<details>` TOC closes on click, no horizontal overflow, no console errors.
+- Not done: Reme knowledge layer (needs a prod Supabase migration), prod smoke test, push.
