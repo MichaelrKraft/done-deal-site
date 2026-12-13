@@ -678,3 +678,15 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+---
+
+## NightAgent run 2026-12-13 (single session, no helper agents)
+
+Scope decided alone: the generic plan found 0 TODO/FIXME and 0 stubs in `src/`, and billing work is off-limits, so tonight = the queued `/docs` sprint (Sprint A + placeholder sections), an API error-handling/validation pass, and tests. Reme knowledge layer is NOT started (needs a prod Supabase migration = owner decision).
+
+- [ ] Docs: `src/lib/docs-sections.ts` (IA list), `src/lib/faqs.ts` (shared FAQ data), `src/components/docs/{Section,Callout,Toc}.tsx`, section components, `src/app/docs/{layout,page}.tsx`, Navbar "Docs" link, `/#pricing` fix
+- [ ] Bugs: shared `src/lib/validation.ts` + `src/lib/telegram.ts`; harden beta/yourcastle signup (HTML injection, type validation, Telegram failure after insert, rate limit), voice-demo (try/catch, cap, rate limit, timeout), contact (400 on bad JSON, shared helpers), DotGrid lint error
+- [ ] Tests: `node --test` (Node 24 strips TS) for rate-limit, validation, docs IA; add `npm test`
+- [ ] Gates: `npx tsc --noEmit`, `npm run lint`, `npm test` (never `next build`)
+- [ ] Write `NIGHTAGENT_REPORT.md`
