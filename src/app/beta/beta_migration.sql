@@ -12,7 +12,8 @@ create table if not exists beta_brokerages (
   active boolean not null default true,
   created_at timestamptz default now()
 );
-alter table beta_brokerages disable row level security;
+-- RLS on, no policies: only the service-role key (server routes) can read/write. See db/2026-12-15_enable_rls.sql.
+alter table beta_brokerages enable row level security;
 
 -- Step 2: Unified signups table (brokerage_slug + email unique together)
 create table if not exists beta_signups (
@@ -29,7 +30,7 @@ create table if not exists beta_signups (
   unique(brokerage_slug, email)
 );
 create index if not exists beta_signups_slug_idx on beta_signups(brokerage_slug);
-alter table beta_signups disable row level security;
+alter table beta_signups enable row level security;
 
 -- Step 3: Seed brokerage configs
 insert into beta_brokerages (slug, name, short_name, badge_text, scarcity_label, free_deal_limit, source_tag, waitlist_message) values

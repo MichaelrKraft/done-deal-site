@@ -15,5 +15,5 @@ create table if not exists contact_submissions (
 create index if not exists contact_submissions_email_idx on contact_submissions(email);
 create index if not exists contact_submissions_created_at_idx on contact_submissions(created_at desc);
 
--- Allow the service role to insert/select (RLS off for simplicity)
-alter table contact_submissions disable row level security;
+-- RLS on, no policies: only the service-role key (server routes) can read/write. See db/2026-12-15_enable_rls.sql.
+alter table contact_submissions enable row level security;
