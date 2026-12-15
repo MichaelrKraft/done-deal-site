@@ -11,7 +11,13 @@ import Pricing from '@/components/sections/Pricing';
 import Comparison from '@/components/sections/Comparison';
 import FeatureCards from '@/components/sections/FeatureCards';
 import VoiceDemo from '@/components/sections/VoiceDemo';
+import FAQ from '@/components/sections/FAQ';
 import FinalCTA from '@/components/sections/FinalCTA';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
 
 export default function Home() {
   return (
@@ -29,6 +35,7 @@ export default function Home() {
         <Pricing />
         <Comparison />
         <FeatureCards />
+        <FAQ />
         <FinalCTA />
       </main>
       <Footer />
