@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import AnimatedSection from '@/components/AnimatedSection';
 
@@ -10,7 +11,7 @@ const ANNUAL_STANDARD_LIMIT = 10;
 const ANNUAL_UNLIMITED_PRICE = 2500;
 const HUMAN_TC_PER_DEAL = 400;
 
-function getBestPlan(deals: number): { name: string; annual: number } {
+export function getBestPlan(deals: number): { name: string; annual: number } {
   const paygo = deals * PER_TRANSACTION_PRICE;
   const standard = deals <= ANNUAL_STANDARD_LIMIT ? ANNUAL_STANDARD_PRICE : Infinity;
   const unlimited = ANNUAL_UNLIMITED_PRICE;
@@ -112,10 +113,18 @@ export default function ROICalculator() {
             </div>
 
             {/* Best plan indicator */}
-            <div className="text-center mb-4">
+            <div className="text-center mb-6">
               <span className="text-[#00BEFF] text-sm font-medium">
                 Best plan for {deals} deals/year: <strong>{best.name}</strong>
               </span>
+              <div className="mt-4">
+                <Link
+                  href="https://app.done-deal.info/signup"
+                  className="cyan-button inline-block px-6 py-2 rounded-full font-semibold"
+                >
+                  Start Your Free Trial
+                </Link>
+              </div>
             </div>
 
             {/* Bottom comparison bar */}
