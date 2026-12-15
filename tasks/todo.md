@@ -678,3 +678,22 @@ Bonus (low effort): JSON-LD structured data for the FAQ section using `schema.or
 3. **Vendor system:** public-facing copy describing what the vendor lookup does.
 4. **Compliance specifics:** the actual checks Done Deal runs (HOA addendum, lead paint, solar disclosure, etc.) — sourced from the contract-accuracy checker code in done-deal-app `lib/contract-accuracy-checker.ts` if it's public.
 5. **Pricing exactness:** confirm $99/deal vs. $197/deal vs. $59/month TC add-on vs. $797/yr vs. $2500/yr — recent commits show pricing changed multiple times; lock the docs to the current truth.
+
+---
+
+## NightAgent 2026-12-15 — overnight checklist (single-session, roles run sequentially)
+
+Guardrails: no `next build`, no deploys, no prod migrations (SQL is written, not applied), no pricing/billing/paywall code changes.
+
+- [ ] B1 RLS SQL file (not applied)
+- [ ] B2 Harden beta signup (+ yourcastle duplicate) — validation, rate limit, HTML escape, 23505 handling
+- [ ] B3 Close /api/voice-demo; Gemini key to header in both routes
+- [ ] B4 Unmount Testimonials + Partners; drop uptime stat
+- [ ] B5 Footer fixes
+- [ ] B6 Contact form shows server error / 429 message
+- [ ] F1 FAQ + FAQPage JSON-LD on home; noindex /light
+- [ ] F2 SEO basics (metadataBase, robots, sitemap, /contact metadata)
+- [ ] F3 Navbar `/#pricing` + FAQ/Contact links; ROI calculator CTA
+- [ ] T1 vitest + tests (getBestPlan, checkRateLimit, validators); lint green incl. DotGrid.tsx
+- [ ] F4 /docs Sprint A (only if all above done)
+- [ ] Skipped by rule: pricing single source of truth (owner decision)
