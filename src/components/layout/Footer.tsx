@@ -36,22 +36,17 @@ export default function Footer() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="#pricing" className="text-gray-400 hover:text-white transition-colors">
+                  <Link href="/#pricing" className="text-gray-400 hover:text-white transition-colors">
                     Pricing
                   </Link>
                 </li>
                 <li>
-                  <a
-                    href="https://www.app.appointwise.io/"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href="https://app.done-deal.info/login"
                     className="text-gray-400 hover:text-white transition-colors"
                   >
                     Login
-                  </a>
-                </li>
-                <li>
-                  <span className="text-gray-500 text-sm">Access your billing</span>
+                  </Link>
                 </li>
               </ul>
             </div>
@@ -63,16 +58,6 @@ export default function Footer() {
                 <li>
                   <Link href="/contact" className="text-gray-400 hover:text-white transition-colors">
                     Contact
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="text-gray-400 hover:text-white transition-colors">
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="text-gray-400 hover:text-white transition-colors">
-                    Terms & Conditions
                   </Link>
                 </li>
               </ul>
