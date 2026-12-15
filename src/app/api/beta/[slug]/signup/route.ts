@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { Resend } from 'resend';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { escapeHtml, isUniqueViolation, safeErrorMessage, validateSignup } from '@/lib/validate';
 
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 
-async function sendWelcomeEmail(firstName: string, email: string, brokerageName: string, gotFreeDeal: boolean) {
+async function sendWelcomeEmail(rawFirstName: string, email: string, rawBrokerageName: string, gotFreeDeal: boolean) {
   const resend = new Resend(process.env.RESEND_API_KEY);
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://done-deal.co';
+  const firstName = escapeHtml(rawFirstName);
+  const brokerageName = escapeHtml(rawBrokerageName);
   const html = `
 <!DOCTYPE html>
 <html>
@@ -86,12 +90,12 @@ async function sendWelcomeEmail(firstName: string, email: string, brokerageName:
       from: FROM_EMAIL,
       to: [email],
       subject: gotFreeDeal
-        ? `You claimed a free deal, ${firstName} — welcome to Done Deal`
-        : `You're on the list, ${firstName} — Done Deal beta`,
+        ? `You claimed a free deal, ${rawFirstName} — welcome to Done Deal`
+        : `You're on the list, ${rawFirstName} — Done Deal beta`,
       html,
     });
   } catch (err) {
-    console.error('[WelcomeEmail] Failed to send:', err);
+    console.error('[WelcomeEmail] Failed to send:', safeErrorMessage(err));
   }
 }
 
@@ -100,11 +104,16 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
 async function sendTelegramNotification(text: string) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
-  });
+  try {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    console.error('[beta-signup] Telegram notification failed:', safeErrorMessage(err));
+  }
 }
 
 type Params = { params: Promise<{ slug: string }> };
@@ -112,21 +121,31 @@ type Params = { params: Promise<{ slug: string }> };
 export async function POST(request: Request, { params }: Params) {
   try {
     const { slug } = await params;
-    const body = await request.json();
-    const { firstName, lastName, email, phone } = body;
 
-    if (!firstName || !lastName || !email || !phone) {
-      return NextResponse.json({ error: 'All fields are required' }, { status: 400 });
+    // Shared offices/events can sit behind one IP, so keep the cap generous.
+    const rl = checkRateLimit('beta-signup', getClientIp(request), 20, 60 * 60 * 1000);
+    if (!rl.allowed) return rateLimitResponse(rl);
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
+    const parsed = validateSignup(body);
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    const { firstName, lastName, email, phone } = parsed.data;
+
     // Verify brokerage exists and is active
-    const { data: brokerage } = await supabaseAdmin
+    const { data: brokerage, error: brokerageError } = await supabaseAdmin
       .from('beta_brokerages')
       .select('name, free_deal_limit, source_tag')
       .eq('slug', slug)
       .eq('active', true)
-      .single();
+      .maybeSingle();
 
+    if (brokerageError) throw brokerageError;
     if (!brokerage) {
       return NextResponse.json({ error: 'Invalid brokerage' }, { status: 404 });
     }
@@ -134,24 +153,27 @@ export async function POST(request: Request, { params }: Params) {
     const { free_deal_limit: limit, name: brokerageName, source_tag: source } = brokerage;
 
     // Check for duplicate email within this brokerage
-    const { data: existing } = await supabaseAdmin
+    const { data: existing, error: existingError } = await supabaseAdmin
       .from('beta_signups')
       .select('id')
       .eq('brokerage_slug', slug)
-      .eq('email', email.toLowerCase())
-      .single();
+      .eq('email', email)
+      .maybeSingle();
 
+    if (existingError) throw existingError;
     if (existing) {
       return NextResponse.json({ error: 'This email has already claimed a spot.' }, { status: 409 });
     }
 
     // Count current signups for this brokerage
-    const { count } = await supabaseAdmin
+    const { count, error: countError } = await supabaseAdmin
       .from('beta_signups')
       .select('*', { count: 'exact', head: true })
       .eq('brokerage_slug', slug);
 
-    const currentCount = count ?? 0;
+    // A failed count must not read as 0, or everyone would get a free deal.
+    if (countError || count === null) throw countError ?? new Error('count unavailable');
+    const currentCount = count;
     const gotFreeDeal = currentCount < limit;
     const spotNumber = currentCount + 1;
 
@@ -159,27 +181,31 @@ export async function POST(request: Request, { params }: Params) {
       .from('beta_signups')
       .insert({
         brokerage_slug: slug,
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        email: email.toLowerCase().trim(),
-        phone: phone.trim(),
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        phone,
         free_deal: gotFreeDeal,
         spot_number: spotNumber,
         source,
       });
 
+    // 23505 = a concurrent request with the same email won the race (unique(brokerage_slug, email); see db/2026-12-15_enable_rls.sql)
+    if (isUniqueViolation(insertError)) {
+      return NextResponse.json({ error: 'This email has already claimed a spot.' }, { status: 409 });
+    }
     if (insertError) throw insertError;
 
     // Send welcome email and Telegram notification in parallel
-    void sendWelcomeEmail(firstName.trim(), email.toLowerCase().trim(), brokerageName, gotFreeDeal);
+    void sendWelcomeEmail(firstName, email, brokerageName, gotFreeDeal);
 
     const dealStatus = gotFreeDeal ? `✅ FREE DEAL — Spot #${spotNumber}` : `📋 Waitlisted (no free deal)`;
     await sendTelegramNotification(
-      `🎯 <b>New Beta Signup — ${brokerageName}!</b>\n\n` +
+      `🎯 <b>New Beta Signup — ${escapeHtml(brokerageName)}!</b>\n\n` +
       `${dealStatus}\n\n` +
-      `👤 ${firstName} ${lastName}\n` +
-      `📧 ${email}\n` +
-      `📱 ${phone}\n\n` +
+      `👤 ${escapeHtml(firstName)} ${escapeHtml(lastName)}\n` +
+      `📧 ${escapeHtml(email)}\n` +
+      `📱 ${escapeHtml(phone)}\n\n` +
       `${gotFreeDeal ? `${limit - spotNumber} free deals remaining` : 'All free deals claimed'}`
     );
 
@@ -190,7 +216,7 @@ export async function POST(request: Request, { params }: Params) {
       remaining: Math.max(0, limit - spotNumber),
     });
   } catch (error) {
-    console.error('Signup error:', error);
+    console.error('[beta-signup] failed:', safeErrorMessage(error));
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
   }
 }

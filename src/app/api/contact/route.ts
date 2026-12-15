@@ -2,13 +2,12 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { supabaseAdmin } from '@/lib/supabase';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { EMAIL_RE, escapeHtml, pickString, safeErrorMessage } from '@/lib/validate';
 
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'Reme at Done Deal <reme@mail.leadspot.ai>';
 const CONTACT_TO_EMAIL = process.env.CONTACT_TO_EMAIL ?? 'support@leadspot.ai';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Submission = {
   name: string;
@@ -17,17 +16,6 @@ type Submission = {
   company: string | null;
   message: string;
 };
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function pickString(v: unknown, max: number): string | null {
-  if (typeof v !== 'string') return null;
-  const trimmed = v.trim();
-  if (trimmed.length === 0 || trimmed.length > max) return null;
-  return trimmed;
-}
 
 function validateAndNormalize(
   body: Record<string, unknown>,
@@ -93,7 +81,7 @@ async function sendContactEmail(s: Submission) {
       html,
     });
   } catch (err) {
-    console.error('[contact] Resend send failed:', err);
+    console.error('[contact] Resend send failed:', safeErrorMessage(err));
   }
 }
 
@@ -106,13 +94,22 @@ async function sendTelegramNotification(text: string) {
       body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' }),
     });
   } catch (err) {
-    console.error('[contact] Telegram notification failed:', err);
+    console.error('[contact] Telegram notification failed:', safeErrorMessage(err));
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    let parsedBody: unknown;
+    try {
+      parsedBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+    const body = parsedBody as Record<string, unknown>;
 
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
       return NextResponse.json({ success: true }, { status: 200 });
@@ -141,7 +138,7 @@ export async function POST(request: Request) {
       });
 
     if (insertError) {
-      console.error('[contact] Supabase insert failed:', insertError);
+      console.error('[contact] Supabase insert failed:', safeErrorMessage(insertError));
       return NextResponse.json({ error: 'Failed to save submission' }, { status: 500 });
     }
 
@@ -157,7 +154,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (err) {
-    console.error('[contact] Unexpected error:', err);
+    console.error('[contact] Unexpected error:', safeErrorMessage(err));
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
