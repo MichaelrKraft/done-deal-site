@@ -13,6 +13,18 @@ interface FormData {
   message: string;
 }
 
+/** Turns a failed /api/contact response into a message the visitor can act on. */
+async function describeFailure(response: Response): Promise<string> {
+  if (response.status === 429) {
+    return 'You\u2019ve sent several messages recently. Please wait a bit and try again.';
+  }
+  if (response.status === 400) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    if (payload?.error) return payload.error;
+  }
+  return 'We couldn\u2019t send your message. Please try again in a moment.';
+}
+
 export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -39,13 +51,14 @@ export default function ContactPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to send message');
+        setError(await describeFailure(response));
+        return;
       }
 
       setIsSubmitted(true);
       reset();
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
+    } catch {
+      setError('We couldn\u2019t reach the server. Check your connection and try again.');
     } finally {
       setIsSubmitting(false);
     }
