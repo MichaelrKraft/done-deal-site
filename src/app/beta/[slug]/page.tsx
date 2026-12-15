@@ -3,8 +3,6 @@ import { supabaseAdmin } from '@/lib/supabase';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import BetaHero from '@/components/sections/BetaHero';
-import Testimonials from '@/components/sections/Testimonials';
-import Partners from '@/components/sections/Partners';
 import Problem from '@/components/sections/Problem';
 import CompetitionCallout from '@/components/sections/CompetitionCallout';
 import Benefits from '@/components/sections/Benefits';
@@ -51,8 +49,6 @@ export default async function BetaPage({ params }: Props) {
       <Navbar />
       <main>
         <BetaHero config={config} />
-        <Testimonials />
-        <Partners />
         <Problem />
         <CompetitionCallout />
         <Benefits />

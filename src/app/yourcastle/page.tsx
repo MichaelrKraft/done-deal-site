@@ -1,8 +1,6 @@
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import YourCastleHero from '@/components/sections/YourCastleHero';
-import Testimonials from '@/components/sections/Testimonials';
-import Partners from '@/components/sections/Partners';
 import Problem from '@/components/sections/Problem';
 import CompetitionCallout from '@/components/sections/CompetitionCallout';
 import Benefits from '@/components/sections/Benefits';
@@ -28,8 +26,6 @@ export default function YourCastle() {
       <Navbar />
       <main>
         <YourCastleHero />
-        <Testimonials />
-        <Partners />
         <Problem />
         <CompetitionCallout />
         <Benefits />

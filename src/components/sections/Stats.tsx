@@ -53,14 +53,13 @@ function Counter({ end, suffix = '', prefix = '', duration = 2 }: CounterProps) 
 const stats = [
   { value: 21, suffix: '+', label: 'Hours Saved Per Transaction' },
   { value: 50, prefix: '$', suffix: '', label: 'Average Cost Per Deal' },
-  { value: 99, suffix: '.9%', label: 'Uptime' },
 ];
 
 export default function Stats() {
   return (
     <section className="py-16 bg-gradient-to-r from-[#00BEFF]/10 via-[#8b5cf6]/10 to-[#00BEFF]/10 parallax-bg">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
           {stats.map((stat, index) => (
             <AnimatedSection key={index} delay={index * 0.2}>
               <div className="text-center">
